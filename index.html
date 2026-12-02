@@ -67,6 +67,9 @@
       <button id="kino-langsamer" class="rund kino-knopf" aria-label="Langsamer">−</button>
       <span id="kino-tempo" class="kino-text">100 %</span>
       <button id="kino-schneller" class="rund kino-knopf" aria-label="Schneller">+</button>
+      <button id="kino-design" class="rund kino-knopf" aria-label="Design wählen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6h1.9a4.8 4.8 0 0 0 4.7-4.8C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11.5" r="1.1"/><circle cx="9.5" cy="7.5" r="1.1"/><circle cx="14.5" cy="7.5" r="1.1"/></svg>
+      </button>
       <button id="kino-aus" class="rund kino-knopf" aria-label="Vollbild beenden">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
       </button>
@@ -86,6 +89,7 @@
           <h3>2. Üben</h3>
           <p>Der Fingersatz wird automatisch berechnet. Fingersätze, die schon in der Datei stehen, bleiben erhalten. Stimmt ein Finger nicht: <b>Pause</b>, dann die Note im Wasserfall antippen. Die folgenden Finger passen sich an, und deine Änderungen bleiben in diesem Browser gespeichert.</p>
           <p>Mit <b>Vollbild</b> (Pfeile-Symbol unten rechts) siehst du nur noch die fallenden Noten über dem ganzen Klavier, ideal auf dem iPad quer. Antippen blendet die Steuerung ein und aus.</p>
+          <p>Mit <b>Design</b> (Farbpalette unten rechts) wählst du Farbe, Form und Effekt der fallenden Noten, zum Beispiel Gold mit Funken, Neonröhren, nur Rahmen oder Lichtstrahlen. Das Video übernimmt dein Design.</p>
           <p>Unter <b>Takte üben</b> wiederholst du schwierige Stellen, das <b>Tempo</b> lässt sich verlangsamen. In den Einstellungen kannst du einzelne Hände ausblenden oder stumm schalten.</p>
         </div>
         <div>
@@ -130,6 +134,9 @@
       </span>
     </div>
     <div class="gruppe rechts">
+      <button id="design-knopf" class="rund" title="Design wählen (Farbe, Form, Effekt)" aria-label="Design wählen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6h1.9a4.8 4.8 0 0 0 4.7-4.8C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11.5" r="1.1"/><circle cx="9.5" cy="7.5" r="1.1"/><circle cx="14.5" cy="7.5" r="1.1"/></svg>
+      </button>
       <button id="vollbild-knopf" class="rund" title="Vollbild (nur fallende Noten)" aria-label="Vollbild">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
       </button>
@@ -144,6 +151,23 @@
   </div>
 </div>
 
+<dialog id="design-dialog" class="dialog design-dialog">
+  <form method="dialog" class="dialog-kopf"><h2>Design</h2><button class="rund" aria-label="Schließen">✕</button></form>
+  <div class="dialog-inhalt">
+    <canvas id="design-vorschau" class="design-vorschau" aria-label="Vorschau mit dem gewählten Design"></canvas>
+    <h3 class="design-titel">Farbe</h3>
+    <div id="design-farben" class="design-farben" role="radiogroup" aria-label="Farbe"></div>
+    <h3 class="design-titel">Form</h3>
+    <div id="design-formen" class="design-formen" role="radiogroup" aria-label="Form"></div>
+    <h3 class="design-titel">Effekt</h3>
+    <div id="design-effekte" class="design-effekte" role="radiogroup" aria-label="Effekt"></div>
+    <div class="design-fuss">
+      <button type="button" id="design-zufall" class="knopf klein">🎲 Überrasch mich</button>
+      <button type="button" id="design-fertig" class="knopf primaer klein">Fertig</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="einstellungen" class="dialog">
   <form method="dialog" class="dialog-kopf"><h2>Einstellungen</h2><button class="rund" aria-label="Schließen">✕</button></form>
   <div class="dialog-inhalt">
@@ -156,12 +180,9 @@
           <option value="noten">Nur Noten</option>
         </select>
       </label>
-      <label class="zeile">Stil
-        <select id="stil" class="auswahl">
-          <option value="gold">Gold mit Funken</option>
-          <option value="farbig">Farbig (Hände blau/orange)</option>
-        </select>
-      </label>
+      <div class="zeile">Design
+        <button type="button" id="design-oeffnen" class="knopf klein design-zeile"><i id="design-tupfer" class="tupfer klein"></i><span id="design-name">Gold · Leuchtend</span><span aria-hidden="true">›</span></button>
+      </div>
       <label class="zeile">Klaviatur
         <select id="tastatur" class="auswahl">
           <option value="auto">Automatisch (breit = alle 88 Tasten)</option>
@@ -263,6 +284,7 @@
 <script src="js/partitur.js"></script>
 <script src="js/klang.js"></script>
 <script src="js/spieler.js"></script>
+<script src="js/designs.js"></script>
 <script src="js/wasserfall.js"></script>
 <script src="js/video.js"></script>
 <script src="js/app.js"></script>

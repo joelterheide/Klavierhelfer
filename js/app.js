@@ -12,11 +12,19 @@
     gedrueckt: new Set(), ladeNr: 0, notenBreite: 0, notenVeraltet: false, ziehen: false, letzteZeit: '',
   };
   const einst = {
-    ansicht: 'beides', stil: 'gold', tastatur: 'auto', haende: 'beide', vorschau: 3, beschriftung: 'c', fsNoten: true, fsWasserfall: true,
+    ansicht: 'beides', farbe: 'gold', form: 'leuchtend', effekt: 'funken', tastatur: 'auto', haende: 'beide', vorschau: 3, beschriftung: 'c', fsNoten: true, fsWasserfall: true,
     handgroesse: 'mittel', hoerR: true, hoerL: true, hoerX: true, metronom: false, einzaehler: false, lautstaerke: 0.8,
   };
   const SPEICHER = 'kh-einstellungen';
-  try { Object.assign(einst, JSON.parse(localStorage.getItem(SPEICHER)) || {}); } catch (e) { /* ohne Speicher */ }
+  let geladen = {};
+  try { geladen = JSON.parse(localStorage.getItem(SPEICHER)) || {}; } catch (e) { /* ohne Speicher */ }
+  Object.assign(einst, geladen);
+  // frühere Einstellung "Stil" übernehmen
+  if ('stil' in einst) {
+    if (einst.stil === 'farbig' && !geladen.farbe) Object.assign(einst, { farbe: 'haende', form: 'flach', effekt: 'aus' });
+    delete einst.stil;
+  }
+  Object.assign(einst, KH.Designs.auswahl(einst));
   const einstSpeichern = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(einst)); } catch (e) { /* ohne Speicher */ } };
 
   // ---------- Hilfen ----------
@@ -207,7 +215,7 @@
       gedrueckt: merken ? zustand.gedrueckt : null,
       warten: merken && w ? w.tasten : null,
       schleife: merken ? spieler.schleife : null,
-      stil: einst.stil,
+      design: { farbe: einst.farbe, form: einst.form, effekt: einst.effekt },
       tastatur: einst.tastatur,
       kanal: merken ? 'bildschirm' : 'video',
       merken,
@@ -330,9 +338,129 @@
     zustand.neuZeichnen = true;
     layout();
   }
-  function stilAnwenden() {
-    document.body.classList.toggle('stil-gold', einst.stil !== 'farbig');
+  // ---------- Design ----------
+  function designAnwenden() {
+    const D = KH.Designs, pal = D.FARBEN[einst.farbe];
+    const st = document.body.style;
+    st.setProperty('--wf-hg', pal.hg);
+    st.setProperty('--wf-licht', pal.licht);
+    st.setProperty('--wf-hell', pal.lichtHell);
+    const r = pal.regenbogen ? D.tupfer(einst.farbe) : pal.R.mitte;
+    const l = pal.regenbogen ? D.tupfer(einst.farbe) : pal.L.mitte;
+    st.setProperty('--rechts', r);
+    st.setProperty('--links', l);
+    document.body.classList.toggle('regenbogen', !!pal.regenbogen);
+    $('#design-name').textContent = pal.name + ' · ' + D.FORMEN[einst.form].name;
+    $('#design-tupfer').style.background = D.tupfer(einst.farbe);
     zustand.neuZeichnen = true;
+  }
+
+  const vorschauWf = new KH.Wasserfall();
+  const musterWf = new KH.Wasserfall();
+  let vorschauLauf = 0, vorschauStart = 0;
+  const designJetzt = () => ({ farbe: einst.farbe, form: einst.form, effekt: einst.effekt });
+
+  function designKnoepfeBauen() {
+    const D = KH.Designs;
+    if ($('#design-farben').childElementCount) return;
+    vorschauWf.setModell(D.demo());
+    musterWf.setModell(D.muster());
+    musterWf.lo = 60; musterWf.hi = 67; // C bis G: wenige breite Tasten
+    const knopf = (eltern, klasse, wert, teil, inhalt) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = klasse; b.dataset.wert = wert;
+      b.setAttribute('role', 'radio');
+      b.innerHTML = inhalt;
+      b.addEventListener('click', () => designSetzen({ [teil]: wert }));
+      $(eltern).append(b);
+      return b;
+    };
+    for (const [id, p] of Object.entries(D.FARBEN)) {
+      const b = knopf('#design-farben', 'farb-wahl', id, 'farbe', '<i class="tupfer"></i><span></span>');
+      b.querySelector('i').style.background = D.tupfer(id);
+      b.querySelector('span').textContent = p.name;
+    }
+    for (const [id, f] of Object.entries(D.FORMEN)) {
+      const b = knopf('#design-formen', 'form-kachel', id, 'form', '<canvas aria-hidden="true"></canvas><span></span>');
+      b.querySelector('span').textContent = f.name;
+    }
+    const zeichen = { funken: '✺', glitzer: '✦', perlen: '●', aus: '○' };
+    for (const [id, e] of Object.entries(D.EFFEKTE)) {
+      const b = knopf('#design-effekte', 'effekt-wahl', id, 'effekt', '<span aria-hidden="true"></span> ');
+      b.firstChild.textContent = zeichen[id] || '';
+      b.append(e.name);
+    }
+  }
+
+  function designAuswahlZeigen() {
+    designKnoepfeBauen();
+    for (const [sel, key] of [['#design-farben', 'farbe'], ['#design-formen', 'form'], ['#design-effekte', 'effekt']]) {
+      for (const b of document.querySelectorAll(sel + ' button')) b.setAttribute('aria-checked', String(b.dataset.wert === einst[key]));
+    }
+  }
+
+  function designSetzen(teil) {
+    Object.assign(einst, teil);
+    einstSpeichern();
+    designAnwenden();
+    designAuswahlZeigen();
+    if ('farbe' in teil) musterZeichnen();
+  }
+
+  const leinwand = (cv) => {
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return null;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+    if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  };
+  const ALLE = { R: true, L: true, X: true };
+
+  function musterZeichnen() {
+    for (const k of document.querySelectorAll('.form-kachel')) {
+      const l = leinwand(k.querySelector('canvas'));
+      if (!l) continue;
+      musterWf.zeichne(l.ctx, 0, 0, l.w, l.h, {
+        jetzt: 1, vorschau: 2, haende: ALLE, finger: true, beschriftung: 'keine', tastatur: 'stueck',
+        design: { farbe: einst.farbe, form: k.dataset.wert, effekt: 'aus' }, skala: 0.75, taktNummern: false,
+      });
+    }
+  }
+
+  function vorschauBild() {
+    if (!$('#design-dialog').open) return;
+    vorschauLauf = requestAnimationFrame(vorschauBild);
+    const l = leinwand($('#design-vorschau'));
+    if (!l) return;
+    const t = (performance.now() - vorschauStart) / 1000;
+    vorschauWf.zeichne(l.ctx, 0, 0, l.w, l.h, {
+      jetzt: 1 + (t % 34), vorschau: 2.2, haende: ALLE, finger: true, beschriftung: 'keine', tastatur: 'stueck',
+      design: designJetzt(), kanal: 'vorschau', skala: Math.max(0.7, Math.min(1, l.w / 560)), taktNummern: false,
+    });
+  }
+
+  function designOeffnen() {
+    const dlg = $('#design-dialog');
+    if ($('#einstellungen').open) $('#einstellungen').close();
+    designAuswahlZeigen();
+    if (!dlg.open) dlg.showModal();
+    musterZeichnen();
+    vorschauStart = performance.now();
+    cancelAnimationFrame(vorschauLauf);
+    vorschauLauf = requestAnimationFrame(vorschauBild);
+  }
+
+  function designZufall() {
+    const D = KH.Designs;
+    const zufall = (liste, ohne) => { const l = liste.filter((x) => x !== ohne); return l[Math.floor(Math.random() * l.length)]; };
+    designSetzen({
+      farbe: zufall(Object.keys(D.FARBEN), einst.farbe),
+      form: zufall(Object.keys(D.FORMEN), einst.form),
+      effekt: zufall(['funken', 'glitzer', 'perlen'], einst.effekt),
+    });
   }
 
   async function umschalten() {
@@ -397,6 +525,14 @@
     $('#spielen').addEventListener('click', umschalten);
     $('#kino-spielen').addEventListener('click', (e) => { e.stopPropagation(); umschalten(); });
     $('#vollbild-knopf').addEventListener('click', kinoAn);
+    $('#design-knopf').addEventListener('click', designOeffnen);
+    $('#design-oeffnen').addEventListener('click', designOeffnen);
+    $('#kino-design').addEventListener('click', (e) => { e.stopPropagation(); designOeffnen(); });
+    $('#design-zufall').addEventListener('click', designZufall);
+    $('#design-fertig').addEventListener('click', () => $('#design-dialog').close());
+    $('#design-dialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+    $('#design-dialog').addEventListener('close', () => { cancelAnimationFrame(vorschauLauf); kinoLeisteZeigen(); });
+    window.addEventListener('resize', () => { if ($('#design-dialog').open) musterZeichnen(); });
     $('#kino-aus').addEventListener('click', (e) => { e.stopPropagation(); kinoAus(); });
     $('#kino-anfang').addEventListener('click', (e) => { e.stopPropagation(); springe(spieler.schleife ? spieler.schleife.start : 0); kinoLeisteZeigen(); });
     $('#kino-langsamer').addEventListener('click', (e) => { e.stopPropagation(); tempoSetzen(+$('#tempo').value - 10); kinoLeisteZeigen(); });
@@ -494,7 +630,6 @@
       });
     };
     binden('ansicht', 'ansicht', 'wahl', ansichtAnwenden);
-    binden('stil', 'stil', 'wahl', stilAnwenden);
     binden('tastatur', 'tastatur', 'wahl');
     binden('haende', 'haende', 'wahl', haendeAnwenden);
     binden('vorschau', 'vorschau', 'wahl');
@@ -667,12 +802,12 @@
   });
   $('#ansicht').value = einst.ansicht;
   let tempoSetzen = () => {};
-  stilAnwenden();
+  designAnwenden();
   verbinden();
   ansichtAnwenden();
   haendeAnwenden();
   requestAnimationFrame(bild);
   const start = KH.BEISPIELE.find((b) => b.id === 'ode-an-die-freude') || KH.BEISPIELE[0];
   ladeStueck({ art: 'xml', daten: start.xml, name: start.titel });
-  window.KH.app = { zustand, spieler, klang, wf, video, ladeStueck, dateiOeffnen, einst };
+  window.KH.app = { zustand, spieler, klang, wf, video, ladeStueck, dateiOeffnen, einst, designSetzen, designOeffnen };
 })();
