@@ -124,8 +124,8 @@ KH.Video = class Video {
     const quer = W >= H;
     const s = W / (quer ? 1280 : 720);
     const schrift = 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
-    const gold = opt.stil !== 'farbig';
-    ctx.fillStyle = gold ? '#050403' : '#0f1420';
+    const pal = KH.Designs.FARBEN[KH.Designs.auswahl(opt.design).farbe];
+    ctx.fillStyle = pal.hg;
     ctx.fillRect(0, 0, W, H);
     const rand = Math.round(16 * s);
     const kopfH = Math.round((quer ? 66 : 150) * s);
@@ -156,8 +156,17 @@ KH.Video = class Video {
       const tw = ctx.measureText(name).width;
       const breite = tw + Math.round(18 * s);
       const sx = quer ? x - breite : x;
-      ctx.fillStyle = gold ? KH.Wasserfall.GOLD[h].legende : KH.Wasserfall.FARBEN[h].weiss;
-      ctx.beginPath(); ctx.arc(sx + Math.round(6 * s), ly - Math.round(4 * s), Math.round(5 * s), 0, Math.PI * 2); ctx.fill();
+      const px = sx + Math.round(6 * s), py = ly - Math.round(4 * s), pr = Math.round(5 * s);
+      if (pal.regenbogen && ctx.createConicGradient) {
+        const kg = ctx.createConicGradient(0, px, py);
+        KH.Designs.TONFARBEN.forEach((f, i) => kg.addColorStop(i / 12, f.mitte));
+        kg.addColorStop(1, KH.Designs.TONFARBEN[0].mitte);
+        ctx.fillStyle = kg;
+      } else ctx.fillStyle = pal.regenbogen ? '#fff' : pal[h].mitte;
+      ctx.beginPath();
+      if (pal.regenbogen && h === 'L') ctx.roundRect(px - pr, py - pr, 2 * pr, 2 * pr, pr * 0.4);
+      else ctx.arc(px, py, pr, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,0.75)';
       ctx.textAlign = 'left';
       ctx.fillText(name, sx + Math.round(16 * s), ly);
@@ -172,7 +181,7 @@ KH.Video = class Video {
       const z = this.segmenteFuer(innen);
       const px = rand, pw = W - 2 * rand;
       ctx.save();
-      ctx.fillStyle = gold ? '#f6f1e6' : '#fbfaf6';
+      ctx.fillStyle = pal.papier || '#fbfaf6';
       ctx.beginPath(); ctx.roundRect(px, y, pw, ph, Math.round(10 * s)); ctx.fill();
       ctx.clip();
       const kopfX = px + pw * 0.28;
@@ -183,7 +192,7 @@ KH.Video = class Video {
         if (sx + seg.cv.width < px || sx > px + pw) continue;
         ctx.drawImage(seg.cv, sx, oy);
       }
-      ctx.fillStyle = gold ? 'rgba(232,140,30,0.9)' : 'rgba(214,48,49,0.85)';
+      ctx.fillStyle = pal.R.kante;
       ctx.fillRect(Math.round(kopfX - 1.5 * s), y + 4 * s, Math.max(2, Math.round(3 * s)), ph - 8 * s);
       ctx.restore();
       y += ph + Math.round(12 * s);

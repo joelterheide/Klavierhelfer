@@ -9,6 +9,9 @@
   --rechts: #4f8ef7;
   --links: #f39c38;
   --dunkel: #0f1420;
+  --wf-hg: #050403;
+  --wf-licht: 255, 170, 60;
+  --wf-hell: 255, 220, 150;
   --radius: 14px;
   --schatten: 0 1px 2px rgba(16, 24, 40, .06), 0 4px 16px rgba(16, 24, 40, .06);
   --schrift: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -65,7 +68,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 14px clamp(10px, 2.5vw, 28px)
 .noten-karte { overflow: hidden; }
 .noten { height: max(150px, calc((var(--frei, 640px) - 12px) * var(--anteil-noten, 0.42))); overflow-y: auto; overflow-x: hidden; position: relative; padding: 4px 0; scroll-behavior: smooth; }
 .noten-hinweis { padding: 22px 24px; color: var(--leise); }
-.wasserfall-karte { background: var(--dunkel); overflow: hidden; position: relative; }
+.wasserfall-karte { background: var(--wf-hg); overflow: hidden; position: relative; }
 #wasserfall { display: block; width: 100%; height: max(230px, calc((var(--frei, 640px) - 12px) * (1 - var(--anteil-noten, 0.42)))); touch-action: manipulation; cursor: pointer; }
 body.nur-wasserfall #wasserfall { height: max(260px, var(--frei, 640px)); }
 body.ist-midi #wasserfall { height: max(260px, calc(var(--frei, 640px) - 12px - var(--hinweis-hoehe, 70px))); }
@@ -120,9 +123,27 @@ progress { width: 100%; height: 10px; accent-color: var(--akzent); }
 .toast.sichtbar { opacity: 1; transform: translate(-50%, 0); }
 .ablage { position: fixed; inset: 0; background: rgba(47, 110, 224, .14); border: 3px dashed var(--akzent); z-index: 70; display: grid; place-items: center; }
 .ablage div { background: #fff; padding: 18px 28px; border-radius: 14px; font-weight: 700; font-size: 18px; box-shadow: var(--schatten); }
-/* Gold-Stil */
-body.stil-gold { --rechts: #ffd25e; --links: #f5a53a; }
-body.stil-gold .wasserfall-karte { background: #050403; }
+body.regenbogen .punkt.links { border-radius: 3px; }
+
+/* Design-Auswahl */
+.design-dialog { width: min(660px, calc(100vw - 24px)); }
+.design-dialog::backdrop { background: rgba(0, 0, 0, .3); }
+.design-vorschau { display: block; width: 100%; height: 210px; border-radius: 12px; background: var(--wf-hg); }
+.design-titel { font-size: 14px; margin: 16px 0 8px; }
+.design-farben { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; }
+.farb-wahl { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px 8px; border: 1px solid var(--linie); border-radius: 12px; background: var(--karte); color: var(--text); font: 600 12px var(--schrift); cursor: pointer; }
+.tupfer { display: block; width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15); flex: none; }
+.tupfer.klein { width: 16px; height: 16px; }
+.design-formen { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.form-kachel { display: flex; flex-direction: column; padding: 0; overflow: hidden; border: 1px solid var(--linie); border-radius: 12px; background: var(--wf-hg); color: var(--text); font: 600 12px var(--schrift); cursor: pointer; }
+.form-kachel canvas { display: block; width: 100%; height: 96px; }
+.form-kachel span { background: var(--karte); padding: 6px 4px; text-align: center; }
+.design-effekte { display: flex; flex-wrap: wrap; gap: 8px; }
+.effekt-wahl { flex: 1 1 120px; height: 40px; border: 1px solid var(--linie); border-radius: 10px; background: var(--karte); color: var(--text); font: 600 13px var(--schrift); cursor: pointer; }
+.effekt-wahl span { color: rgb(var(--wf-licht)); margin-right: 4px; }
+.farb-wahl[aria-checked="true"], .form-kachel[aria-checked="true"], .effekt-wahl[aria-checked="true"] { outline: 2.5px solid var(--akzent); outline-offset: 1px; border-color: var(--akzent); }
+.design-fuss { display: flex; justify-content: space-between; gap: 10px; margin-top: 18px; }
+.design-zeile { gap: 8px; }
 
 /* Vollbild: nur die fallenden Noten */
 body.kino { overflow: hidden; }
@@ -130,10 +151,10 @@ body.kino .wasserfall-karte { position: fixed; inset: 0; z-index: 80; border-rad
 body.kino #wasserfall { height: 100vh; height: 100dvh; cursor: default; }
 body.kino.ist-midi #wasserfall { height: 100vh; height: 100dvh; }
 body.kino .toast { bottom: 40%; }
-.kino-leiste { position: absolute; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 999px; background: rgba(24, 15, 5, .78); border: 1px solid rgba(255, 190, 90, .28); color: #ffe2a8; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: opacity .35s; z-index: 2; }
+.kino-leiste { position: absolute; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 999px; background: rgba(12, 10, 14, .78); border: 1px solid rgba(var(--wf-licht), .3); color: rgb(var(--wf-hell)); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: opacity .35s; z-index: 2; }
 .kino-leiste.weg { opacity: 0; pointer-events: none; }
-.kino-knopf { background: rgba(255, 190, 90, .12); border-color: rgba(255, 190, 90, .3); color: #ffe2a8; font-size: 20px; font-weight: 700; }
-.kino-leiste .rund.gross { background: #f2a93b; border-color: #f2a93b; color: #241400; }
+.kino-knopf { background: rgba(var(--wf-licht), .12); border-color: rgba(var(--wf-licht), .3); color: rgb(var(--wf-hell)); font-size: 20px; font-weight: 700; }
+.kino-leiste .rund.gross { background: rgb(var(--wf-licht)); border-color: rgb(var(--wf-licht)); color: #140d00; }
 .kino-text { font-variant-numeric: tabular-nums; font-size: 14px; min-width: 44px; text-align: center; }
 
 #unsichtbar { position: absolute; left: -200000px; top: 0; width: 1px; height: 1px; overflow: hidden; }
@@ -177,4 +198,7 @@ body.kino .toast { bottom: 40%; }
   .toast { bottom: 140px; }
   .kino-leiste { gap: 6px; padding: 6px 8px; }
   .kino-text { min-width: 36px; font-size: 12px; }
+  .design-vorschau { height: 170px; }
+  .design-formen { grid-template-columns: repeat(2, 1fr); }
+  .design-farben { grid-template-columns: repeat(3, 1fr); }
 }
