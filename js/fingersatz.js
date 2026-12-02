@@ -93,6 +93,7 @@ KH.Fingersatz = (function () {
     for (let i = 0; i < toene.length; i++) k += einzelKosten(finger[i], toene[i].midi);
     for (let i = 1; i < toene.length; i++) {
       const fa = finger[i - 1], fb = finger[i];
+      if (fa === fb) { k += 3; continue; } // mehr als 5 Töne in einer Hand: ein Finger nimmt zwei Tasten
       const d = abstand(fa, toene[i - 1].midi, fb, toene[i].midi, hand);
       const a = Math.min(fa, fb), b = Math.max(fa, fb);
       k += dehnung(d, a, b, fak) + 0.1 * Math.abs(d - PAAR[a + '-' + b][0]);
