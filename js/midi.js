@@ -119,9 +119,13 @@ KH.Midi = {
       tick += laenge; nr++;
     }
     const dauer = Math.max(noten.reduce((a, n) => Math.max(a, n.start + n.dur), 0), masse.length ? masse[masse.length - 1].ende : 0);
+    // Spurnamen wie "Piano" oder "Klavier" sind nur der Instrumentname: dann lieber den Dateinamen nehmen.
+    const spurTitel = (m.titel || '').replace(/[\x00-\x1f]/g, '').trim();
+    const generisch = /^(piano|klavier|flügel|grand piano|acoustic grand piano|piano \d+|track ?\d*|spur ?\d*|untitled|ohne titel)$/i;
+    const dateiTitel = (dateiname || '').replace(/\.(mid|midi)$/i, '').replace(/__+/g, ' – ').replace(/_/g, ' ').trim();
     return {
       typ: 'midi',
-      titel: m.titel || (dateiname || 'MIDI-Datei').replace(/\.(mid|midi)$/i, ''),
+      titel: (spurTitel && !generisch.test(spurTitel) ? spurTitel : '') || dateiTitel || spurTitel || 'MIDI-Datei',
       komponist: '',
       noten, schritte: [], takte: masse, dauer,
       bpm: Math.round(60e6 / tempi[0].uspq),
