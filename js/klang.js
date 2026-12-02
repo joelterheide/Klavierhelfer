@@ -2,6 +2,10 @@
 // Alles läuft über einen gemeinsamen Ausgang, den auch die Video-Aufnahme mitschneidet.
 window.KH = window.KH || {};
 
+// Winzige stille WAV-Datei: hält auf älteren iPads/iPhones die Audio-Sitzung auf "Wiedergabe",
+// damit Töne auch bei eingeschaltetem Stummschalter zu hören sind.
+const KH_STILLE = 'data:audio/wav;base64,UklGRvQHAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YdAHAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+
 KH.Klang = class Klang {
   constructor() {
     this.ctx = null;
@@ -9,15 +13,17 @@ KH.Klang = class Klang {
     this.sampleTasten = [];
     this.aktiv = new Set();
     this.lautstaerke = 0.8;
-    this.bereit = null;
+    this.puffer = null;
     this.gehalten = new Map();
+    this.stille = null;
+    this.beiStatus = null;
   }
 
-  init() {
-    if (this.bereit) return this.bereit;
+  kontext() {
+    if (this.ctx) return this.ctx;
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) { this.bereit = Promise.resolve(); return this.bereit; }
-    this.ctx = new AC({ latencyHint: 'interactive' });
+    if (!AC) return null;
+    try { this.ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { this.ctx = new AC(); }
     const ctx = this.ctx;
     this.master = ctx.createGain();
     this.master.gain.value = this.lautstaerke;
@@ -27,23 +33,86 @@ KH.Klang = class Klang {
     comp.connect(ctx.destination);
     this.aufnahme = ctx.createMediaStreamDestination ? ctx.createMediaStreamDestination() : null;
     if (this.aufnahme) comp.connect(this.aufnahme);
-    this.bereit = this.ladeSamples();
-    return this.bereit;
+    ctx.onstatechange = () => { if (this.beiStatus) this.beiStatus(ctx.state); };
+    return ctx;
   }
 
-  async ladeSamples() {
-    const quelle = KH.KLAVIER_SAMPLES || {};
-    await Promise.all(Object.entries(quelle).map(async ([taste, b64]) => {
+  // Muss direkt (ohne await davor) in einem Tipp-, Klick- oder Tasten-Ereignis aufgerufen werden.
+  // Nur dann geben Safari auf iPad/iPhone und Chrome den Ton frei.
+  entsperren() {
+    const ctx = this.kontext();
+    if (!ctx) return;
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { /* älterer Browser */ }
+    if (ctx.state !== 'running') { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* weiter */ } }
+    try {
+      const b = ctx.createBuffer(1, 1, 22050);
+      const q = ctx.createBufferSource();
+      q.buffer = b; q.connect(ctx.destination); q.start(0);
+    } catch (e) { /* weiter */ }
+    const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (apple && !navigator.audioSession && !this.stille) {
       try {
+        const a = new Audio(KH_STILLE);
+        a.setAttribute('playsinline', '');
+        a.setAttribute('x-webkit-airplay', 'deny');
+        a.loop = true;
+        const p = a.play();
+        if (p && p.catch) p.catch(() => {});
+        this.stille = a;
+      } catch (e) { /* weiter */ }
+    }
+    this.vorladen();
+  }
+
+  // Klänge schon beim Laden der Seite entpacken (braucht keine Freigabe).
+  vorladen() {
+    if (this.puffer) return this.puffer;
+    this.puffer = (async () => {
+      const quelle = KH.KLAVIER_SAMPLES || {};
+      const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      let dekoder = null;
+      try { dekoder = OAC ? new OAC(1, 1, 44100) : null; } catch (e) { dekoder = null; }
+      const entpacke = (ziel, daten) => new Promise((ok, fehler) => {
+        const r = ziel.decodeAudioData(daten, ok, fehler);
+        if (r && r.then) r.then(ok, fehler);
+      });
+      await Promise.all(Object.entries(quelle).map(async ([taste, b64]) => {
         const bin = atob(b64);
         const bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        const buf = await new Promise((ok, fehler) => this.ctx.decodeAudioData(bytes.buffer, ok, fehler));
-        this.samples.set(Number(taste), buf);
-      } catch (e) { /* Ersatzklang wird benutzt */ }
-    }));
-    this.sampleTasten = [...this.samples.keys()].sort((a, b) => a - b);
+        try {
+          this.samples.set(Number(taste), await entpacke(dekoder || this.kontext(), bytes.buffer.slice(0)));
+        } catch (e) {
+          try { this.samples.set(Number(taste), await entpacke(this.kontext(), bytes.buffer.slice(0))); } catch (e2) { /* Ersatzklang */ }
+        }
+      }));
+      this.sampleTasten = [...this.samples.keys()].sort((a, b) => a - b);
+    })();
+    return this.puffer;
   }
+
+  // Nach entsperren(): Klänge fertig laden und kurz warten, bis der Ton wirklich läuft.
+  async bereitMachen() {
+    const ctx = this.kontext();
+    await this.vorladen();
+    if (!ctx) return false;
+    if (ctx.state !== 'running') {
+      try { await Promise.race([ctx.resume(), new Promise((ok) => setTimeout(ok, 700))]); } catch (e) { /* weiter */ }
+    }
+    if (ctx.state !== 'running') {
+      await new Promise((ok) => {
+        const fertig = () => { ctx.removeEventListener('statechange', pruefe); ok(); };
+        const pruefe = () => { if (ctx.state === 'running') fertig(); };
+        ctx.addEventListener('statechange', pruefe);
+        setTimeout(fertig, 500);
+      });
+    }
+    return ctx.state === 'running';
+  }
+
+  init() { this.entsperren(); return this.bereitMachen(); }
+
+  get laeuft() { return !!this.ctx && this.ctx.state === 'running'; }
 
   async resume() { if (this.ctx && this.ctx.state !== 'running') await this.ctx.resume(); }
   get zeit() { return this.ctx ? this.ctx.currentTime : performance.now() / 1000; }

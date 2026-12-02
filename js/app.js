@@ -12,7 +12,7 @@
     gedrueckt: new Set(), ladeNr: 0, notenBreite: 0, notenVeraltet: false, ziehen: false, letzteZeit: '',
   };
   const einst = {
-    ansicht: 'beides', haende: 'beide', vorschau: 3, beschriftung: 'c', fsNoten: true, fsWasserfall: true,
+    ansicht: 'beides', stil: 'gold', tastatur: 'auto', haende: 'beide', vorschau: 3, beschriftung: 'c', fsNoten: true, fsWasserfall: true,
     handgroesse: 'mittel', hoerR: true, hoerL: true, hoerX: true, metronom: false, einzaehler: false, lautstaerke: 0.8,
   };
   const SPEICHER = 'kh-einstellungen';
@@ -207,6 +207,9 @@
       gedrueckt: merken ? zustand.gedrueckt : null,
       warten: merken && w ? w.tasten : null,
       schleife: merken ? spieler.schleife : null,
+      stil: einst.stil,
+      tastatur: einst.tastatur,
+      kanal: merken ? 'bildschirm' : 'video',
       merken,
     };
   }
@@ -264,7 +267,7 @@
     if (!m) return;
     const jetzt = spieler.jetzt();
     const wartet = spieler.wartetAuf();
-    if (spieler.spielt || zustand.neuZeichnen || wartet) {
+    if (spieler.spielt || zustand.neuZeichnen || wartet || wf.lebendig()) {
       if (einst.ansicht !== 'noten') zeichneWasserfall(jetzt);
       zustand.neuZeichnen = false;
     }
@@ -278,6 +281,10 @@
     const takt = m.takte.length ? m.takte[spieler.taktBei(Math.max(0, jetzt))].nr : 1;
     const taktText = 'Takt ' + takt + (spieler.schleife ? ' · Wiederholung' : '');
     if ($('#takt-anzeige').textContent !== taktText) $('#takt-anzeige').textContent = taktText;
+    if (document.body.classList.contains('kino')) {
+      const kt = zeitText(jetzt) + ' / ' + zeitText(m.dauer);
+      if ($('#kino-zeit').textContent !== kt) $('#kino-zeit').textContent = kt;
+    }
     const hinweis = $('#warte-hinweis');
     if (wartet) {
       const namen = [...wartet.tasten].sort((a, b) => a - b).map((k) => KH.Wasserfall.tonName(k)).join(' + ');
@@ -287,9 +294,45 @@
   }
 
   function spielKnopf() {
-    const k = $('#spielen');
-    k.classList.toggle('spielt', spieler.spielt);
-    k.setAttribute('aria-label', spieler.spielt ? 'Pause' : 'Abspielen');
+    for (const k of [$('#spielen'), $('#kino-spielen')]) {
+      k.classList.toggle('spielt', spieler.spielt);
+      k.setAttribute('aria-label', spieler.spielt ? 'Pause' : 'Abspielen');
+    }
+    kinoLeisteZeigen();
+  }
+
+  // ---------- Vollbild ----------
+  let kinoTimer = null;
+  const istKino = () => document.body.classList.contains('kino');
+  function kinoLeisteZeigen() {
+    if (!istKino()) return;
+    const l = $('#kino-leiste');
+    l.classList.remove('weg');
+    clearTimeout(kinoTimer);
+    if (spieler.spielt) kinoTimer = setTimeout(() => l.classList.add('weg'), 2800);
+  }
+  function kinoAn() {
+    document.body.classList.add('kino');
+    $('#kino-leiste').hidden = false;
+    const el = document.documentElement;
+    const anfrage = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (anfrage) { try { const p = anfrage.call(el); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ohne echtes Vollbild */ } }
+    zustand.neuZeichnen = true;
+    kinoLeisteZeigen();
+  }
+  function kinoAus() {
+    document.body.classList.remove('kino');
+    $('#kino-leiste').hidden = true;
+    clearTimeout(kinoTimer);
+    const voll = document.fullscreenElement || document.webkitFullscreenElement;
+    const ende = document.exitFullscreen || document.webkitExitFullscreen;
+    if (voll && ende) { try { const p = ende.call(document); if (p && p.catch) p.catch(() => {}); } catch (e) { /* schon beendet */ } }
+    zustand.neuZeichnen = true;
+    layout();
+  }
+  function stilAnwenden() {
+    document.body.classList.toggle('stil-gold', einst.stil !== 'farbig');
+    zustand.neuZeichnen = true;
   }
 
   async function umschalten() {
@@ -297,9 +340,22 @@
     if (spieler.spielt) spieler.pause();
     else await spieler.play();
     spielKnopf();
+    wachHalten(spieler.spielt);
     zustand.neuZeichnen = true;
   }
-  spieler.beiEnde = () => { spielKnopf(); zustand.neuZeichnen = true; };
+  spieler.beiEnde = () => { spielKnopf(); zustand.neuZeichnen = true; wachHalten(false); };
+  spieler.beiKeinTon = () => toast('Der Ton ist gesperrt. Am iPad/iPhone Lautstärke und Stummschalter prüfen, dann noch einmal auf ▶ tippen.', 7000);
+
+  // Bildschirm beim Abspielen anlassen (iPad dimmt sonst nach kurzer Zeit ab)
+  let wachSperre = null;
+  async function wachHalten(an) {
+    try {
+      if (an && !wachSperre && navigator.wakeLock && document.visibilityState === 'visible') {
+        wachSperre = await navigator.wakeLock.request('screen');
+        wachSperre.addEventListener('release', () => { wachSperre = null; });
+      } else if (!an && wachSperre) { await wachSperre.release(); wachSperre = null; }
+    } catch (e) { wachSperre = null; }
+  }
 
   function haendeAnwenden() {
     spieler.hoeren = { R: einst.hoerR, L: einst.hoerL, X: einst.hoerX };
@@ -339,6 +395,16 @@
     $('#datei').addEventListener('change', (e) => { dateiOeffnen(e.target.files[0]); e.target.value = ''; });
 
     $('#spielen').addEventListener('click', umschalten);
+    $('#kino-spielen').addEventListener('click', (e) => { e.stopPropagation(); umschalten(); });
+    $('#vollbild-knopf').addEventListener('click', kinoAn);
+    $('#kino-aus').addEventListener('click', (e) => { e.stopPropagation(); kinoAus(); });
+    $('#kino-anfang').addEventListener('click', (e) => { e.stopPropagation(); springe(spieler.schleife ? spieler.schleife.start : 0); kinoLeisteZeigen(); });
+    $('#kino-langsamer').addEventListener('click', (e) => { e.stopPropagation(); tempoSetzen(+$('#tempo').value - 10); kinoLeisteZeigen(); });
+    $('#kino-schneller').addEventListener('click', (e) => { e.stopPropagation(); tempoSetzen(+$('#tempo').value + 10); kinoLeisteZeigen(); });
+    const vollbildEnde = () => { if (!(document.fullscreenElement || document.webkitFullscreenElement) && istKino()) kinoAus(); };
+    document.addEventListener('fullscreenchange', vollbildEnde);
+    document.addEventListener('webkitfullscreenchange', vollbildEnde);
+    $('#wasserfall-karte').addEventListener('pointermove', () => { if (istKino()) kinoLeisteZeigen(); });
     $('#anfang').addEventListener('click', () => springe(spieler.schleife ? spieler.schleife.start : 0));
     const pos = $('#position');
     pos.addEventListener('pointerdown', () => { zustand.ziehen = true; });
@@ -347,10 +413,11 @@
     pos.addEventListener('change', () => { zustand.ziehen = false; });
 
     const tempo = $('#tempo');
-    const tempoSetzen = (v) => {
-      v = Math.max(25, Math.min(150, v));
+    tempoSetzen = (v) => {
+      v = Math.max(25, Math.min(150, Math.round(v / 5) * 5));
       tempo.value = v;
       $('#tempo-wert').textContent = v + ' %';
+      $('#kino-tempo').textContent = v + ' %';
       spieler.setTempo(v / 100);
     };
     tempo.addEventListener('input', () => tempoSetzen(+tempo.value));
@@ -371,6 +438,11 @@
     // Fingersatz durch Antippen ändern
     $('#wasserfall').addEventListener('click', (e) => {
       if (!zustand.modell) return;
+      if (istKino()) {
+        const l = $('#kino-leiste');
+        if (l.classList.contains('weg')) kinoLeisteZeigen(); else if (spieler.spielt) l.classList.add('weg');
+        return;
+      }
       const r = e.currentTarget.getBoundingClientRect();
       const n = wf.treffer(e.clientX - r.left, e.clientY - r.top);
       if (!n) return;
@@ -393,6 +465,7 @@
       const feld = ziel.tagName === 'INPUT' && ziel.type !== 'range' && ziel.type !== 'checkbox';
       if (feld || ziel.tagName === 'SELECT' || ziel.tagName === 'TEXTAREA') return;
       const m = zustand.modell;
+      if (e.key === 'Escape' && istKino()) { kinoAus(); return; }
       if (e.code === 'Space') { e.preventDefault(); umschalten(); }
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
@@ -421,6 +494,8 @@
       });
     };
     binden('ansicht', 'ansicht', 'wahl', ansichtAnwenden);
+    binden('stil', 'stil', 'wahl', stilAnwenden);
+    binden('tastatur', 'tastatur', 'wahl');
     binden('haende', 'haende', 'wahl', haendeAnwenden);
     binden('vorschau', 'vorschau', 'wahl');
     binden('beschriftung', 'beschriftung', 'wahl');
@@ -494,7 +569,7 @@
     if (art === 0x90 && staerke > 0) {
       zustand.gedrueckt.add(taste);
       spieler.tasteGedrueckt(taste);
-      if ($('#midi-hoeren').checked) klang.init().then(() => { klang.resume(); klang.halte(taste, staerke / 127); });
+      if ($('#midi-hoeren').checked) { klang.entsperren(); klang.bereitMachen().then((ok) => { if (ok) klang.halte(taste, staerke / 127); }); }
     } else if (art === 0x80 || (art === 0x90 && staerke === 0)) {
       zustand.gedrueckt.delete(taste);
       klang.lasse(taste);
@@ -537,6 +612,7 @@
     $('#v-start').addEventListener('click', async () => {
       const m = zustand.modell;
       if (!m || laeuft) return;
+      klang.entsperren();
       laeuft = true;
       const status = $('#v-status'), fort = $('#v-fortschritt'), dl = $('#v-download');
       dl.hidden = true;
@@ -579,7 +655,19 @@
   }
 
   // ---------- Start ----------
+  // Klänge sofort entpacken; den Ton bei der ersten Berührung freigeben (Safari verlangt eine Geste).
+  klang.vorladen();
+  const freigeben = () => {
+    klang.entsperren();
+    if (klang.laeuft) ['touchend', 'click', 'keydown'].forEach((t) => document.removeEventListener(t, freigeben, true));
+  };
+  ['touchend', 'click', 'keydown'].forEach((t) => document.addEventListener(t, freigeben, true));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && spieler.spielt) wachHalten(true);
+  });
   $('#ansicht').value = einst.ansicht;
+  let tempoSetzen = () => {};
+  stilAnwenden();
   verbinden();
   ansichtAnwenden();
   haendeAnwenden();
