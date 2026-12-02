@@ -15,6 +15,7 @@
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
+button, label, select, a, canvas { -webkit-tap-highlight-color: transparent; }
 body { margin: 0; background: var(--hg); color: var(--text); font: 15px/1.5 var(--schrift); padding-bottom: 120px; }
 a { color: var(--akzent); }
 .leise { color: var(--leise); }
@@ -115,10 +116,26 @@ fieldset.flach legend { padding: 0; }
 progress { width: 100%; height: 10px; accent-color: var(--akzent); }
 
 /* Hinweise */
-.toast { position: fixed; left: 50%; bottom: 128px; transform: translate(-50%, 20px); background: #161a22; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; z-index: 60; max-width: calc(100vw - 32px); text-align: center; }
+.toast { position: fixed; left: 50%; bottom: 128px; transform: translate(-50%, 20px); background: #161a22; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; z-index: 95; max-width: calc(100vw - 32px); text-align: center; }
 .toast.sichtbar { opacity: 1; transform: translate(-50%, 0); }
 .ablage { position: fixed; inset: 0; background: rgba(47, 110, 224, .14); border: 3px dashed var(--akzent); z-index: 70; display: grid; place-items: center; }
 .ablage div { background: #fff; padding: 18px 28px; border-radius: 14px; font-weight: 700; font-size: 18px; box-shadow: var(--schatten); }
+/* Gold-Stil */
+body.stil-gold { --rechts: #ffd25e; --links: #f5a53a; }
+body.stil-gold .wasserfall-karte { background: #050403; }
+
+/* Vollbild: nur die fallenden Noten */
+body.kino { overflow: hidden; }
+body.kino .wasserfall-karte { position: fixed; inset: 0; z-index: 80; border-radius: 0; box-shadow: none; }
+body.kino #wasserfall { height: 100vh; height: 100dvh; cursor: default; }
+body.kino.ist-midi #wasserfall { height: 100vh; height: 100dvh; }
+body.kino .toast { bottom: 40%; }
+.kino-leiste { position: absolute; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 999px; background: rgba(24, 15, 5, .78); border: 1px solid rgba(255, 190, 90, .28); color: #ffe2a8; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: opacity .35s; z-index: 2; }
+.kino-leiste.weg { opacity: 0; pointer-events: none; }
+.kino-knopf { background: rgba(255, 190, 90, .12); border-color: rgba(255, 190, 90, .3); color: #ffe2a8; font-size: 20px; font-weight: 700; }
+.kino-leiste .rund.gross { background: #f2a93b; border-color: #f2a93b; color: #241400; }
+.kino-text { font-variant-numeric: tabular-nums; font-size: 14px; min-width: 44px; text-align: center; }
+
 #unsichtbar { position: absolute; left: -200000px; top: 0; width: 1px; height: 1px; overflow: hidden; }
 
 @media (max-width: 760px) {
@@ -158,4 +175,6 @@ progress { width: 100%; height: 10px; accent-color: var(--akzent); }
   .zeile { flex-wrap: wrap; }
   .zeile .auswahl { min-width: 0; width: 100%; }
   .toast { bottom: 140px; }
+  .kino-leiste { gap: 6px; padding: 6px 8px; }
+  .kino-text { min-width: 36px; font-size: 12px; }
 }

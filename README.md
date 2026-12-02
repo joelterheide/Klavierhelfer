@@ -5,7 +5,7 @@ Noten hochladen und sofort sehen, welcher Finger welche Taste spielt.
 Der Klavierhelfer ist eine Website, die komplett im Browser läuft. Sie zeigt zu einem Klavierstück:
 
 - **das Notenbild** mit mitlaufendem Cursor und eingetragenem Fingersatz,
-- **fallende Noten** über einer Klaviatur (wie bei Synthesia), in jedem Balken steht der Finger,
+- **fallende Noten** über einer Klaviatur: glühende goldene Balken mit Funken über allen 88 Tasten (oder farbig nach Händen), in jedem Balken steht der Finger,
 - **Klavierklang** von einem echten Flügel (Salamander Grand Piano),
 - **ein Video zum Herunterladen** mit fallenden Noten, Fingersatz, mitlaufender Notenzeile und Ton, wahlweise im Hochformat fürs Handy.
 
@@ -13,8 +13,7 @@ Alle Dateien bleiben auf dem eigenen Gerät, nichts wird hochgeladen.
 
 ## Benutzen
 
-Online über GitHub Pages: **https://joelterheide.github.io/Klavierhelfer/**
-(einmalig einschalten: *Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch `main`, Ordner `/ (root)` → Save*).
+Online: **https://klavier.tehh.de** (GitHub Pages aus dem Zweig `main`).
 
 Offline: Ordner herunterladen und `index.html` doppelklicken. Es wird kein Server gebraucht.
 
@@ -30,12 +29,17 @@ Ein PDF oder Foto zuerst in [MuseScore](https://musescore.org/de) umwandeln (*Da
 
 ### Üben
 
+- **Vollbild** (Pfeile-Symbol): nur die fallenden Noten über dem ganzen Klavier, ideal auf dem iPad quer. Antippen blendet die Steuerung ein und aus, der Bildschirm bleibt beim Abspielen an.
 - **Tempo** stufenlos von 25 bis 150 %.
 - **Takte üben**: einen Abschnitt in Schleife wiederholen.
-- **Einstellungen**: Hände einzeln anzeigen oder stumm schalten, Metronom, Einzählen, Fallgeschwindigkeit, Tastennamen, Handgröße für den Fingersatz.
+- **Einstellungen**: Stil (Gold oder farbig), Klaviatur (automatisch, alle 88 Tasten oder nur die Tasten des Stücks), Hände einzeln anzeigen oder stumm schalten, Metronom, Einzählen, Fallgeschwindigkeit, Tastennamen, Handgröße für den Fingersatz.
 - **Fingersatz ändern**: Pause drücken und eine Note im Wasserfall antippen. Jedes Antippen wählt den nächsten Finger, die folgenden Finger passen sich an. Eigene Änderungen werden im Browser gespeichert (gelber Ring) und lassen sich in den Einstellungen zurücksetzen.
 - **MIDI-Keyboard** (Chrome/Edge): Ein Digitalpiano per USB anschließen. Gedrückte Tasten erscheinen lila. Im **Warte-Modus** hält das Stück an, bis die richtigen Tasten gespielt sind.
 - **Tastatur**: Leertaste = Start/Pause, ← → = Takt zurück/vor, Pos1 = Anfang, + / − = Tempo.
+
+### iPad und iPhone
+
+Der Ton startet mit dem ersten Antippen von ▶ (das verlangt Safari). Kommt trotzdem nichts, Lautstärke und Stummschalter prüfen und noch einmal tippen. Die Seite zeigt dann einen Hinweis, die Noten laufen aber auch ohne Ton.
 
 ### Video
 

@@ -27,7 +27,15 @@ KH.Spieler = class Spieler {
     this.treffer = new Set();
     this.beiEnde = null;
     this.beiWarten = null;
+    this.beiKeinTon = null;
+    this.startet = false;
+    this.mitTon = true;
+    // Wenn iOS den Ton unterbricht (Anruf, App-Wechsel), anhalten statt einfrieren.
+    klang.beiStatus = (status) => { if (status !== 'running' && this.spielt && this.mitTon) this.pause(); };
   }
+
+  // Uhr: die Audio-Uhr, solange der Ton läuft, sonst die normale Uhr des Browsers.
+  uhr() { return this.mitTon ? this.klang.zeit : performance.now() / 1000; }
 
   setModell(m) {
     this.stop();
@@ -62,7 +70,7 @@ KH.Spieler = class Spieler {
   jetzt() {
     if (!this.spielt) return this.pos;
     if (this.halt !== null) return this.halt;
-    return this.ankerPos + (this.klang.zeit - this.ankerZeit) * this.tempo;
+    return this.ankerPos + (this.uhr() - this.ankerZeit) * this.tempo;
   }
 
   ersteNote(t) {
@@ -79,20 +87,31 @@ KH.Spieler = class Spieler {
     return lo;
   }
 
+  // Direkt aus dem Klick/Tipp aufrufen: entsperren() läuft dann noch innerhalb der Geste.
   async play() {
-    if (!this.modell || this.spielt) return;
-    await this.klang.init();
-    await this.klang.resume();
+    if (!this.modell || this.spielt || this.startet) return;
+    this.startet = true;
+    try {
+      this.klang.entsperren();
+      this.mitTon = await this.klang.bereitMachen();
+      if (!this.mitTon && this.beiKeinTon) this.beiKeinTon();
+      this.starten();
+    } finally {
+      this.startet = false;
+    }
+  }
+
+  starten() {
     const ende = this.stopBei ?? (this.schleife ? this.schleife.ende : this.modell.dauer);
     if (this.pos >= ende - 0.05) this.pos = this.schleife ? this.schleife.start : 0;
     const start = this.pos;
     let vorlauf = 0;
-    const vorZeit = this.klang.zeit + 0.08;
+    const vorZeit = this.uhr() + 0.08;
     if (this.einzaehler && this.modell.takte.length) {
       const t = this.modell.takte[this.taktBei(start)];
       const schlag = (4 / t.nenner) * 60 / t.bpm;
       vorlauf = t.zaehler * schlag;
-      for (let k = 0; k < t.zaehler; k++) this.klang.klick(vorZeit + (k * schlag) / this.tempo, k === 0);
+      if (this.mitTon) for (let k = 0; k < t.zaehler; k++) this.klang.klick(vorZeit + (k * schlag) / this.tempo, k === 0);
     }
     this.ankerZeit = vorZeit;
     this.ankerPos = start - vorlauf;
@@ -122,7 +141,7 @@ KH.Spieler = class Spieler {
     t = Math.max(0, Math.min(t, this.modell ? this.modell.dauer : 0));
     if (!this.spielt) { this.pos = t; return; }
     this.klang.allesAus(0.015);
-    this.ankerZeit = this.klang.zeit + 0.03;
+    this.ankerZeit = this.uhr() + 0.03;
     this.ankerPos = t;
     this.idx = this.ersteNote(t);
     this.schlagIdx = this.ersterSchlag(t);
@@ -135,7 +154,7 @@ KH.Spieler = class Spieler {
     if (this.spielt && this.halt === null) {
       const p = this.jetzt();
       this.ankerPos = p;
-      this.ankerZeit = this.klang.zeit;
+      this.ankerZeit = this.uhr();
     }
     this.tempo = f;
   }
@@ -166,11 +185,11 @@ KH.Spieler = class Spieler {
     const noten = this.modell.noten;
     while (this.idx < noten.length && noten[this.idx].start < bis) {
       const n = noten[this.idx++];
-      if (!this.hoeren[n.hand]) continue;
+      if (!this.mitTon || !this.hoeren[n.hand]) continue;
       if (wartet && this.warteModus.haende.has(n.hand)) continue;
       this.klang.ton(n.midi, this.zuAudioZeit(n.start), (n.dur * 0.96) / this.tempo, n.hand === 'X' ? n.vel * 0.7 : n.vel);
     }
-    if (this.metronom) {
+    if (this.metronom && this.mitTon) {
       while (this.schlagIdx < this.schlaege.length && this.schlaege[this.schlagIdx].t < bis) {
         const s = this.schlaege[this.schlagIdx++];
         this.klang.klick(this.zuAudioZeit(s.t), s.betont);
@@ -225,7 +244,7 @@ KH.Spieler = class Spieler {
     const e = this.ereignisse[this.wIdx];
     if (this.halt !== null) {
       this.ankerPos = this.halt;
-      this.ankerZeit = this.klang.zeit;
+      this.ankerZeit = this.uhr();
       this.halt = null;
     }
     this.treffer.clear();
