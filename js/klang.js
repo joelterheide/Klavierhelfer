@@ -151,7 +151,7 @@ KH.Klang = class Klang {
     };
   }
 
-  ton(midi, wann, dauer, staerke = 0.72) {
+  ton(midi, wann, dauer, staerke = 0.72, info = null) {
     const ctx = this.ctx;
     if (!ctx) return null;
     wann = Math.max(wann, ctx.currentTime);
@@ -167,7 +167,7 @@ KH.Klang = class Klang {
     g.gain.setTargetAtTime(0, ende, ausklang / 3);
     src.start(wann);
     src.stop(ende + ausklang * 2 + 0.05);
-    const h = { src, g };
+    const h = { src, g, wann, info };
     this.aktiv.add(h);
     src.onended = () => { this.aktiv.delete(h); try { g.disconnect(); } catch (e) { /* schon getrennt */ } };
     return h;
@@ -189,7 +189,7 @@ KH.Klang = class Klang {
     try { h.g.gain.cancelScheduledValues(t); h.g.gain.setTargetAtTime(0, t, 0.08); h.src.stop(t + 0.5); } catch (e) { /* schon beendet */ }
   }
 
-  klick(wann, betont) {
+  klick(wann, betont, info = null) {
     const ctx = this.ctx;
     if (!ctx) return;
     wann = Math.max(wann, ctx.currentTime);
@@ -202,6 +202,26 @@ KH.Klang = class Klang {
     g.gain.exponentialRampToValueAtTime(0.0008, wann + 0.05);
     o.connect(g); g.connect(this.master);
     o.start(wann); o.stop(wann + 0.06);
+    const h = { src: o, g, wann, info };
+    this.aktiv.add(h);
+    o.onended = () => { this.aktiv.delete(h); try { g.disconnect(); } catch (e) { /* schon getrennt */ } };
+  }
+
+  // Alles, was erst nach "ab" beginnen würde, wieder absagen (z. B. nach Tempo-Änderung).
+  // Liefert die kleinste abgesagte Noten- und Schlagnummer, damit neu geplant werden kann.
+  kuenftigeAus(ab) {
+    const erg = { note: Infinity, schlag: Infinity };
+    if (!this.ctx) return erg;
+    const gehalten = new Set(this.gehalten.values());
+    for (const h of [...this.aktiv]) {
+      if (!h.info || gehalten.has(h) || !(h.wann > ab)) continue;
+      try { h.src.stop(); } catch (e) { /* schon gestoppt */ }
+      try { h.g.disconnect(); } catch (e) { /* schon getrennt */ }
+      this.aktiv.delete(h);
+      if (h.info && h.info.note != null) erg.note = Math.min(erg.note, h.info.note);
+      if (h.info && h.info.schlag != null) erg.schlag = Math.min(erg.schlag, h.info.schlag);
+    }
+    return erg;
   }
 
   allesAus(zeitkonstante = 0.03) {
