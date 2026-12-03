@@ -61,15 +61,25 @@ main { max-width: 1240px; margin: 0 auto; padding: 14px clamp(10px, 2.5vw, 28px)
 .stueck p { margin: 2px 0 0; }
 .legende { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; align-items: center; }
 .legende span { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 1399px) { .legende .tipp { display: none; } }
+.kopf { flex-wrap: nowrap; }
+.kopf-aktionen { flex-wrap: nowrap; align-items: center; }
+.kopf-aktionen .auswahl { width: 230px; }
+@media (max-width: 1299px) { .marke p { display: none; } }
+@media (max-width: 999px) { .ansicht-wahl button span { display: none; } .ansicht-wahl button { padding: 0 10px; } .kopf-aktionen .auswahl { width: 170px; } }
+.ansicht-wahl { display: inline-flex; align-items: center; padding: 3px; gap: 2px; height: 40px; border-radius: 12px; background: #eef0f5; flex: none; }
+.ansicht-wahl button { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: none; border-radius: 9px; background: transparent; color: var(--leise); font: 600 13px var(--schrift); cursor: pointer; }
+.ansicht-wahl button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ansicht-wahl button[aria-checked="true"] { background: var(--karte); color: var(--text); box-shadow: 0 1px 3px rgba(16, 24, 40, .12); }
 .punkt { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
 .punkt.rechts { background: var(--rechts); }
 .punkt.links { background: var(--links); }
 
 .noten-karte { overflow: hidden; position: relative; }
-.noten { height: max(150px, min(calc((var(--frei, 640px) - 12px - var(--griff, 40px)) * var(--anteil-noten, 0.42)), calc(var(--frei, 640px) - 12px - var(--griff, 40px) - 200px))); overflow-y: auto; overflow-x: hidden; position: relative; padding: 4px 0; }
+.noten { touch-action: pan-y; height: max(150px, min(calc((var(--frei, 640px) - 12px - var(--griff, 40px)) * var(--anteil-noten, 0.42)), calc(var(--frei, 640px) - 12px - var(--griff, 40px) - 160px))); overflow-y: auto; overflow-x: hidden; position: relative; padding: 4px 0; }
 .noten-hinweis { padding: 22px 24px; color: var(--leise); }
 .wasserfall-karte { background: var(--wf-hg); overflow: hidden; position: relative; }
-#wasserfall { display: block; width: 100%; height: max(200px, calc((var(--frei, 640px) - 12px - var(--griff, 40px)) * (1 - var(--anteil-noten, 0.42)))); touch-action: manipulation; cursor: pointer; }
+#wasserfall { display: block; width: 100%; height: max(160px, calc((var(--frei, 640px) - 12px - var(--griff, 40px)) * (1 - var(--anteil-noten, 0.42)))); touch-action: manipulation; cursor: pointer; }
 body.nur-wasserfall #wasserfall { height: max(260px, var(--frei, 640px)); }
 body.ist-midi #wasserfall { height: max(260px, calc(var(--frei, 640px) - 12px - var(--hinweis-hoehe, 70px))); }
 body.nur-wasserfall #noten-karte, body.nur-noten #wasserfall-karte { display: none; }
@@ -82,6 +92,10 @@ body.nur-noten .griff-strich { display: none; }
 .noten-griff::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }
 .griff-strich { width: 52px; height: 5px; border-radius: 3px; background: #c3c9d6; transition: background .15s; }
 .noten-griff:hover .griff-strich, .noten-griff.zieht .griff-strich, .noten-griff:focus-visible .griff-strich { background: var(--akzent); }
+.zeilen-knopf { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--linie); background: var(--karte); color: var(--text); font: 600 12px var(--schrift); cursor: pointer; }
+.zeilen-knopf svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.zeilen-knopf[aria-pressed="true"] { background: var(--akzent-hell); border-color: var(--akzent); color: var(--akzent); }
+body.nur-noten .zeilen-knopf, body.kino.kino-nur-noten .zeilen-knopf { display: none; }
 .noten-zoom { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 2px; cursor: default; }
 .zoom-knopf { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--linie); background: var(--karte); color: var(--text); font: 700 18px var(--schrift); cursor: pointer; display: grid; place-items: center; padding: 0; }
 .zoom-knopf:hover { background: var(--akzent-hell); color: var(--akzent); border-color: var(--akzent); }
@@ -174,8 +188,18 @@ body.kino.kino-noten.nur-noten .griff-strich { display: block; }
 body.kino.kino-noten.nur-noten .noten-griff { cursor: row-resize; }
 body.kino.kino-noten.nur-noten .wasserfall-karte { display: block; }
 body.ist-midi #kino-noten { display: none; }
+/* Vollbild: Leiste über dem Wasserfall bzw. unten bei nur Noten */
+body.kino.kino-noten .kino-leiste { top: calc((100vh - var(--griff, 40px)) * var(--anteil-noten, 0.42) + var(--griff, 40px) + 14px); top: calc((100dvh - var(--griff, 40px)) * var(--anteil-noten, 0.42) + var(--griff, 40px) + 14px); }
+body.kino.kino-nur-noten .kino-leiste { top: auto; bottom: calc(var(--griff, 40px) + 12px + env(safe-area-inset-bottom, 0px)); }
+/* Vollbild nur mit Noten */
+body.kino.kino-nur-noten #noten-karte { display: block; position: fixed; inset: 0; z-index: 81; border-radius: 0; box-shadow: none; }
+body.kino.kino-nur-noten { --griff: 40px; }
+body.kino.kino-nur-noten .noten { height: calc(100vh - var(--griff, 40px)); height: calc(100dvh - var(--griff, 40px)); }
+body.kino.kino-nur-noten .wasserfall-karte { display: none; }
+body.kino.kino-nur-noten .noten-griff { display: flex; cursor: default; }
+body.kino.kino-nur-noten .griff-strich { display: none; }
 .kino-knopf[aria-pressed="true"] { background: rgba(var(--wf-licht), .35); }
-.kino-leiste { position: absolute; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 999px; background: rgba(12, 10, 14, .78); border: 1px solid rgba(var(--wf-licht), .3); color: rgb(var(--wf-hell)); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: opacity .35s; z-index: 2; }
+.kino-leiste { position: fixed; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 999px; background: rgba(12, 10, 14, .78); border: 1px solid rgba(var(--wf-licht), .3); color: rgb(var(--wf-hell)); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: opacity .35s; z-index: 90; }
 .kino-leiste.weg { opacity: 0; pointer-events: none; }
 .kino-knopf { background: rgba(var(--wf-licht), .12); border-color: rgba(var(--wf-licht), .3); color: rgb(var(--wf-hell)); font-size: 20px; font-weight: 700; }
 .kino-leiste .rund.gross { background: rgb(var(--wf-licht)); border-color: rgb(var(--wf-licht)); color: #140d00; }
@@ -222,7 +246,14 @@ body.ist-midi #kino-noten { display: none; }
   .toast { bottom: 140px; }
   .kino-leiste { gap: 6px; padding: 6px 8px; }
   .kino-text { min-width: 36px; font-size: 12px; }
+  .ansicht-wahl button span { display: none; }
+  .ansicht-wahl { height: 36px; }
+  .ansicht-wahl button { height: 30px; }
+  .ansicht-wahl button { padding: 0 10px; }
+  .zeilen-knopf span { display: none; }
+  .zeilen-knopf { padding: 0 9px; }
   .design-vorschau { height: 170px; }
   .design-formen { grid-template-columns: repeat(2, 1fr); }
   .design-farben { grid-template-columns: repeat(3, 1fr); }
 }
+@media (max-width: 560px) { .marke h1 { display: none; } .kopf-aktionen .auswahl { width: 96px; } }

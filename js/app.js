@@ -13,7 +13,7 @@
   };
   const einst = {
     ansicht: 'beides', farbe: 'gold', form: 'leuchtend', effekt: 'funken', tastatur: 'auto', haende: 'beide', vorschau: 3, beschriftung: 'c', fsNoten: true, fsWasserfall: true,
-    notenZoom: 1, notenAnteil: null, kinoNoten: false, handgroesse: 'mittel', hoerR: true, hoerL: true, hoerX: true, metronom: false, einzaehler: false, lautstaerke: 0.8,
+    notenZoom: 1, notenAnteil: null, kinoAnsicht: 'wasserfall', handgroesse: 'mittel', hoerR: true, hoerL: true, hoerX: true, metronom: false, einzaehler: false, lautstaerke: 0.8,
   };
   const SPEICHER = 'kh-einstellungen';
   let geladen = {};
@@ -25,6 +25,8 @@
     delete einst.stil;
   }
   Object.assign(einst, KH.Designs.auswahl(einst));
+  if ('kinoNoten' in einst) { if (einst.kinoNoten && !geladen.kinoAnsicht) einst.kinoAnsicht = 'beides'; delete einst.kinoNoten; }
+  if (!['wasserfall', 'beides', 'noten'].includes(einst.kinoAnsicht)) einst.kinoAnsicht = 'wasserfall';
   const einstSpeichern = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(einst)); } catch (e) { /* ohne Speicher */ } };
 
   // ---------- Hilfen ----------
@@ -168,6 +170,7 @@
     zustand.zeileOben = null;
     const oben = box.scrollTop;
     osmd.render();
+    zustand.systeme = undefined;
     box.scrollTop = oben;
     zustand.notenBreite = breite;
     zustand.notenVeraltet = false;
@@ -199,22 +202,51 @@
     notenScrollen();
   }
 
+  // Lage der Notenzeilen im Notenbild (oben/unten jeweils mit Fingerzahlen), in Pixeln
+  function systemeHolen() {
+    if (zustand.systeme !== undefined) return zustand.systeme;
+    zustand.systeme = null;
+    const osmd = zustand.osmd;
+    const seiten = osmd && osmd.GraphicSheet && osmd.GraphicSheet.MusicPages;
+    if (!seiten || seiten.length !== 1) return null;
+    const f = 10 * (osmd.Zoom || 1);
+    const liste = [];
+    for (const sys of (seiten[0].MusicSystems || [])) {
+      const ps = sys.PositionAndShape;
+      if (!ps || !ps.AbsolutePosition) continue;
+      const y = ps.AbsolutePosition.y;
+      liste.push({ y: y * f, oben: (y + Math.min(0, ps.BorderMarginTop || 0)) * f, unten: (y + (ps.BorderMarginBottom || 0)) * f });
+    }
+    if (liste.length) zustand.systeme = liste;
+    return zustand.systeme;
+  }
+
   function notenScrollen() {
     const box = $('#noten');
     const cur = zustand.osmd && zustand.osmd.cursor && zustand.osmd.cursor.cursorElement;
     if (!cur || cur.style.display === 'none') return;
     const b = box.getBoundingClientRect(), r = cur.getBoundingClientRect();
     if (!r.height) return;
-    // Die aktuelle Zeile oben halten: darunter ist dann schon die nächste Zeile zu sehen.
-    const zeileOben = r.top - b.top + box.scrollTop;
-    const rand = Math.max(24, r.height * 0.3); // Platz für Fingerzahlen und hohe Töne über der Zeile
-    const sichtbar = r.top >= b.top - 2 && r.bottom <= b.bottom + 2;
-    const neueZeile = zustand.zeileOben == null || Math.abs(zeileOben - zustand.zeileOben) > 4;
-    const ziel = Math.max(0, Math.round(zeileOben - rand));
+    // Die aktuelle Zeile (mit ihren Fingerzahlen) oben halten: darunter steht schon die nächste.
+    const curOben = r.top - b.top + box.scrollTop;
+    let oben, unten, zeile;
+    const sys = systemeHolen(), svg = box.querySelector('svg');
+    if (sys && svg) {
+      const svgOben = svg.getBoundingClientRect().top - b.top + box.scrollTop;
+      let i = 0;
+      for (let k = 1; k < sys.length; k++) if (Math.abs(svgOben + sys[k].y - curOben) < Math.abs(svgOben + sys[i].y - curOben)) i = k;
+      oben = svgOben + sys[i].oben - 4; unten = svgOben + sys[i].unten; zeile = 's' + i;
+    } else {
+      const rand = Math.max(24, r.height * 0.3);
+      oben = curOben - rand; unten = curOben + r.height + rand * 0.6; zeile = 'c' + Math.round(curOben / 6);
+    }
+    const sichtbar = oben >= box.scrollTop - 2 && unten <= box.scrollTop + box.clientHeight + 2;
+    const neueZeile = zustand.zeileOben !== zeile;
+    const ziel = Math.max(0, Math.round(oben));
     if (!neueZeile && sichtbar) return;
     // läuft das sanfte Scrollen zu genau dieser Zeile schon, nicht neu anstoßen
     if (!neueZeile && zustand.scrollZiel != null && Math.abs(zustand.scrollZiel - ziel) <= 3 && performance.now() - zustand.scrollZeit < 1500) return;
-    zustand.zeileOben = zeileOben;
+    zustand.zeileOben = zeile;
     zustand.scrollZiel = ziel;
     zustand.scrollZeit = performance.now();
     if (Math.abs(box.scrollTop - ziel) > 2) sanftScrollen(box, ziel, spieler.spielt);
@@ -268,58 +300,140 @@
   function anteilJetzt() {
     return Number(einst.notenAnteil) || parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--anteil-noten')) || 0.42;
   }
+  const WF_MIN = 160; // so viel Höhe behält der Wasserfall mindestens
   function anteilSetzen(a, speichern) {
-    // Der Wasserfall behält mindestens 200 px, damit die Klaviatur nicht unter die Leiste rutscht.
+    // Der Wasserfall behält seine Mindesthöhe, damit die Klaviatur nicht unter die Leiste rutscht.
     const gesamt = platzGesamt();
-    const oben = Math.max(0.3, Math.min(0.85, (gesamt - 200) / gesamt));
+    const oben = Math.max(0.3, Math.min(0.88, (gesamt - WF_MIN) / gesamt));
     einst.notenAnteil = Math.round(Math.max(0.15, Math.min(oben, a)) * 1000) / 1000;
     anteilAnwenden();
     if (speichern) { einstSpeichern(); zustand.zeileOben = null; notenScrollen(); }
   }
+
+  // Wie viel Höhe brauchen zwei ganze Zeilen (mit Fingerzahlen) bei der jetzigen Notengröße?
+  function zeilenMasse() {
+    const sys = systemeHolen();
+    if (!sys || !sys.length) return null;
+    if (sys.length === 1) return { zwei: Math.ceil(sys[0].unten - sys[0].oben + 12) };
+    const paare = [];
+    for (let k = 0; k + 1 < sys.length; k++) paare.push(sys[k + 1].unten - sys[k].oben);
+    paare.sort((p, q) => p - q);
+    // etwas über dem Median, damit auch dichtere Zeilenpaare meist passen
+    const wert = paare[Math.min(paare.length - 1, Math.floor(paare.length * 0.7))];
+    return { zwei: Math.ceil(wert + 12) };
+  }
+
+  // Fläche und Notengröße so wählen, dass zwei ganze Zeilen zu sehen sind.
+  // flaecheAnpassen: Notenbereich bis zur nötigen Höhe vergrößern; sonst nur die Notengröße anpassen.
+  function zweiZeilenEinpassen(flaecheAnpassen) {
+    const z = zeilenMasse();
+    if (!z) return false;
+    const gesamt = platzGesamt();
+    const maxNoten = Math.max(150, gesamt - WF_MIN);
+    const zoom = Number(einst.notenZoom) || 1;
+    const flaeche = flaecheAnpassen ? maxNoten : $('#noten').clientHeight;
+    let neuZoom = zoom;
+    const passt = Math.floor((zoom * flaeche / z.zwei) * 20) / 20;
+    if (z.zwei > flaeche) neuZoom = Math.max(0.6, passt); // kleiner als 60 % wird schwer lesbar
+    if (flaecheAnpassen) anteilSetzen(Math.min(maxNoten, z.zwei * (neuZoom / zoom) + 8) / gesamt, true);
+    if (neuZoom < zoom - 0.004) zoomSetzen(neuZoom);
+    if (passt < 0.6) toast('Dieses Stück hat sehr hohe Zeilen. Für zwei ganze Zeilen oben „Noten“ wählen oder das Vollbild mit Noten nutzen.', 6000);
+    else if (neuZoom < zoom - 0.004) toast(`Notengröße ${Math.round(neuZoom * 100)} %, damit zwei ganze Zeilen zu sehen sind.`);
+    return neuZoom < zoom - 0.004;
+  }
+  function zweiKnopf(an) { $('#zwei-zeilen').setAttribute('aria-pressed', String(!!an)); }
+  function zweiZeilenUmschalten() {
+    if (zustand.zweiVorher) {
+      const v = zustand.zweiVorher;
+      zustand.zweiVorher = null;
+      einst.notenAnteil = v.anteil; einstSpeichern(); anteilAnwenden();
+      if (Math.abs(v.zoom - einst.notenZoom) > 0.004) zoomSetzen(v.zoom);
+      zweiKnopf(false);
+      zustand.zeileOben = null; notenScrollen();
+      return;
+    }
+    zustand.zweiVorher = { anteil: einst.notenAnteil, zoom: Number(einst.notenZoom) || 1 };
+    zweiKnopf(true);
+    zweiZeilenEinpassen(true);
+  }
+
   function notenbereichVerbinden() {
     $('#zoom-kleiner').addEventListener('click', () => zoomSchritt(-1));
     $('#zoom-groesser').addEventListener('click', () => zoomSchritt(1));
     $('#zoom-wert').addEventListener('click', () => zoomSetzen(1));
+    $('#zwei-zeilen').addEventListener('click', (e) => { e.stopPropagation(); zweiZeilenUmschalten(); });
     zoomAnzeigen();
-    // Zwei-Finger-Zoom am iPad (Safari meldet die Geste mit gesturestart/-change/-end)
+
+    // Zwei-Finger-Zoom nur auf dem Notenbild (die Seite selbst wird dabei nicht vergrößert).
+    // Safari meldet Gesten als gesture*-Ereignisse, andere Browser über zwei Zeiger.
     const box = $('#noten');
-    let gesteStart = 1;
     const svgs = () => box.querySelectorAll('svg');
-    box.addEventListener('gesturestart', (e) => { e.preventDefault(); gesteStart = Number(einst.notenZoom) || 1; });
-    box.addEventListener('gesturechange', (e) => {
-      e.preventDefault();
-      for (const sv of svgs()) { sv.style.transformOrigin = '0 0'; sv.style.transform = `scale(${Math.max(0.4, Math.min(3, e.scale))})`; }
-    });
+    const vorschau = (f) => { for (const sv of svgs()) { sv.style.transformOrigin = '0 0'; sv.style.transform = `scale(${Math.max(0.4, Math.min(3, f))})`; } };
+    const vorschauEnde = () => { for (const sv of svgs()) sv.style.transform = ''; };
+    let geste = null;
+    box.addEventListener('gesturestart', (e) => { e.preventDefault(); geste = { z0: Number(einst.notenZoom) || 1, f: 1 }; });
+    box.addEventListener('gesturechange', (e) => { e.preventDefault(); if (!geste) return; geste.f = e.scale; vorschau(e.scale); });
     box.addEventListener('gestureend', (e) => {
       e.preventDefault();
-      for (const sv of svgs()) sv.style.transform = '';
-      zoomSetzen(gesteStart * e.scale);
+      if (!geste) return;
+      const g = geste; geste = null;
+      vorschauEnde();
+      zoomSetzen(g.z0 * (e.scale || g.f));
     });
-    // Teiler zwischen Noten und Wasserfall
+    const finger = new Map();
+    let zange = null;
+    const abstand = () => { const [p, q] = [...finger.values()]; return Math.hypot(p.x - q.x, p.y - q.y); };
+    box.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch') return;
+      finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (finger.size === 2 && !geste) zange = { d0: Math.max(10, abstand()), z0: Number(einst.notenZoom) || 1, f: 1 };
+    });
+    box.addEventListener('pointermove', (e) => {
+      if (!finger.has(e.pointerId)) return;
+      finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (zange && finger.size >= 2 && !geste) { zange.f = abstand() / zange.d0; vorschau(zange.f); }
+    });
+    const fingerWeg = (e) => {
+      finger.delete(e.pointerId);
+      if (zange && finger.size < 2) {
+        const z = zange; zange = null;
+        vorschauEnde();
+        if (Math.abs(z.f - 1) > 0.06) zoomSetzen(z.z0 * z.f);
+      }
+    };
+    box.addEventListener('pointerup', fingerWeg);
+    box.addEventListener('pointercancel', fingerWeg);
+
+    // Leiste unter den Noten: ziehen = Größe ändern, antippen = zwei Zeilen
     const griff = $('#noten-griff');
     let zieht = null;
+    const ziehbar = () => !(einst.ansicht === 'noten' && !istKino()) && !(istKino() && einst.kinoAnsicht === 'noten');
     griff.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.noten-zoom') || (einst.ansicht === 'noten' && !istKino())) return;
+      if (e.target.closest('.noten-zoom') || e.target.closest('.zeilen-knopf') || !ziehbar()) return;
       e.preventDefault();
       try { griff.setPointerCapture(e.pointerId); } catch (err) { /* ohne Capture */ }
-      griff.classList.add('zieht');
-      zieht = { oben: box.getBoundingClientRect().top, gesamt: platzGesamt() };
+      zieht = { y0: e.clientY, oben: box.getBoundingClientRect().top, gesamt: platzGesamt(), hoehe0: box.clientHeight, bewegt: false };
     });
     griff.addEventListener('pointermove', (e) => {
       if (!zieht) return;
+      if (!zieht.bewegt && Math.abs(e.clientY - zieht.y0) < 6) return;
+      if (!zieht.bewegt) { zieht.bewegt = true; griff.classList.add('zieht'); }
       anteilSetzen((e.clientY - zieht.oben) / zieht.gesamt, false);
     });
     const loslassen = () => {
       if (!zieht) return;
-      zieht = null;
+      const z = zieht; zieht = null;
       griff.classList.remove('zieht');
+      if (!z.bewegt) { zweiZeilenUmschalten(); return; }
+      zustand.zweiVorher = null; zweiKnopf(false);
       anteilSetzen(anteilJetzt(), true);
+      // Notenbereich größer gezogen: Notengröße so anpassen, dass zwei ganze Zeilen passen
+      if (box.clientHeight > z.hoehe0 + 20) requestAnimationFrame(() => zweiZeilenEinpassen(false));
     };
     griff.addEventListener('pointerup', loslassen);
-    griff.addEventListener('pointercancel', loslassen);
-    griff.addEventListener('dblclick', (e) => {
-      if (e.target.closest('.noten-zoom')) return; einst.notenAnteil = null; einstSpeichern(); anteilAnwenden(); zustand.zeileOben = null; notenScrollen(); });
+    griff.addEventListener('pointercancel', () => { zieht = null; griff.classList.remove('zieht'); });
     griff.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target === griff) { e.preventDefault(); zweiZeilenUmschalten(); return; }
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
       e.preventDefault(); e.stopPropagation();
       anteilSetzen(anteilJetzt() + (e.key === 'ArrowDown' ? 0.05 : -0.05), true);
@@ -452,13 +566,18 @@
       else { zustand.zeileOben = null; notenScrollen(); }
     });
   }
+  const KINO_NAMEN = { wasserfall: 'Wasserfall', beides: 'Noten und Wasserfall', noten: 'Nur Noten' };
   function kinoNotenAnwenden() {
-    const an = !!einst.kinoNoten && istKino();
-    document.body.classList.toggle('kino-noten', !!einst.kinoNoten);
-    $('#kino-noten').setAttribute('aria-pressed', String(!!einst.kinoNoten));
-    if (an || istKino()) notenBreitePruefen();
+    const a = istMidi() ? 'wasserfall' : einst.kinoAnsicht;
+    document.body.classList.toggle('kino-noten', a === 'beides');
+    document.body.classList.toggle('kino-nur-noten', a === 'noten');
+    const k = $('#kino-noten');
+    k.setAttribute('aria-pressed', String(a !== 'wasserfall'));
+    k.title = 'Ansicht: ' + KINO_NAMEN[a] + ' (tippen zum Wechseln)';
+    if (istKino()) notenBreitePruefen();
     zustand.neuZeichnen = true;
   }
+  const istMidi = () => !!zustand.modell && zustand.modell.typ !== 'xml';
   function kinoAn() {
     document.body.classList.add('kino');
     kinoNotenAnwenden();
@@ -614,6 +733,11 @@
     zustand.neuZeichnen = true;
   }
   spieler.beiEnde = () => { spielKnopf(); zustand.neuZeichnen = true; wachHalten(false); };
+  spieler.beiUnterbrechung = () => { spielKnopf(); wachHalten(false); zustand.neuZeichnen = true; toast('Wiedergabe unterbrochen. Tippe auf ▶, um weiterzuspielen.'); };
+  spieler.beiHaenger = (ok) => {
+    spielKnopf(); wachHalten(spieler.spielt); zustand.neuZeichnen = true;
+    if (!ok) toast('Der Ton ist hängen geblieben. Tippe noch einmal auf ▶, dann geht es an derselben Stelle weiter.', 6000);
+  };
   spieler.beiKeinTon = () => toast('Der Ton ist gesperrt. Am iPad/iPhone Lautstärke und Stummschalter prüfen, dann noch einmal auf ▶ tippen.', 7000);
 
   // Bildschirm beim Abspielen anlassen (iPad dimmt sonst nach kurzer Zeit ab)
@@ -639,6 +763,7 @@
   }
 
   function ansichtAnwenden() {
+    for (const b of document.querySelectorAll('.ansicht-wahl button')) b.setAttribute('aria-checked', String(b.dataset.ansicht === einst.ansicht));
     document.body.classList.toggle('nur-wasserfall', einst.ansicht === 'wasserfall');
     document.body.classList.toggle('nur-noten', einst.ansicht === 'noten');
     layout();
@@ -671,7 +796,29 @@
     $('#design-knopf').addEventListener('click', designOeffnen);
     $('#design-oeffnen').addEventListener('click', designOeffnen);
     $('#kino-design').addEventListener('click', (e) => { e.stopPropagation(); designOeffnen(); });
-    $('#kino-noten').addEventListener('click', (e) => { e.stopPropagation(); einst.kinoNoten = !einst.kinoNoten; einstSpeichern(); kinoNotenAnwenden(); kinoLeisteZeigen(); });
+    $('#kino-noten').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const folge = ['wasserfall', 'beides', 'noten'];
+      einst.kinoAnsicht = folge[(folge.indexOf(einst.kinoAnsicht) + 1) % folge.length];
+      einstSpeichern(); kinoNotenAnwenden(); kinoLeisteZeigen();
+      toast('Vollbild: ' + KINO_NAMEN[einst.kinoAnsicht], 1800);
+    });
+    // Im Vollbild auch über den Noten die Steuerung zeigen
+    $('#noten-karte').addEventListener('pointermove', () => { if (istKino()) kinoLeisteZeigen(); });
+    $('#noten').addEventListener('click', () => {
+      if (!istKino()) return;
+      const l = $('#kino-leiste');
+      if (l.classList.contains('weg')) kinoLeisteZeigen(); else if (spieler.spielt) l.classList.add('weg');
+    });
+    // Ansicht direkt auf der Seite wählen
+    for (const b of document.querySelectorAll('.ansicht-wahl button')) {
+      b.addEventListener('click', () => {
+        einst.ansicht = b.dataset.ansicht;
+        $('#ansicht').value = einst.ansicht;
+        einstSpeichern();
+        ansichtAnwenden();
+      });
+    }
     $('#design-zufall').addEventListener('click', designZufall);
     $('#design-fertig').addEventListener('click', () => $('#design-dialog').close());
     $('#design-dialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
@@ -946,6 +1093,7 @@
   });
   $('#ansicht').value = einst.ansicht;
   let tempoSetzen = () => {};
+  document.body.append($('#kino-leiste')); // liegt über Noten und Wasserfall
   designAnwenden();
   anteilAnwenden();
   verbinden();

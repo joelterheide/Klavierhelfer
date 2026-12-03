@@ -92,7 +92,8 @@ KH.Wasserfall = (function () {
         const mitte = links.x + ww + VERSATZ[m % 12] * ww;
         tasten.set(m, { x: mitte - bw / 2, w: bw, schwarz: true });
       }
-      const kh = Math.max(h * 0.12, Math.min(ww * (flach ? 4.6 : 5.4), h * 0.26));
+      // Klaviatur nicht zu hoch: bei wenig Platz bleibt mehr Raum für die fallenden Noten
+      const kh = Math.max(h * 0.1, Math.min(ww * (flach ? 4.4 : 5), h * (h < 340 ? 0.2 : 0.24)));
       this.cache = { key, weisse, ww, tasten, kh, oben: h - kh, sh: kh * 0.63 };
       return this.cache;
     }

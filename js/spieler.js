@@ -51,8 +51,13 @@ KH.Spieler = class Spieler {
     this.beiKeinTon = null;
     this.startet = false;
     this.mitTon = true;
+    this.waechterStand = null;
+    this.beiUnterbrechung = null;
+    this.beiHaenger = null;
     // Wenn iOS den Ton unterbricht (Anruf, App-Wechsel), anhalten statt einfrieren.
-    klang.beiStatus = (status) => { if (status !== 'running' && this.spielt && this.mitTon) this.pause(); };
+    klang.beiStatus = (status) => {
+      if (status !== 'running' && this.spielt && this.mitTon) { this.pause(); if (this.beiUnterbrechung) this.beiUnterbrechung(); }
+    };
     // Beim Wechsel in den Hintergrund sofort einen großen Vorrat an Tönen einplanen.
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (this.spielt) this.plane(); });
   }
@@ -144,6 +149,7 @@ KH.Spieler = class Spieler {
     this.wIdx = this.ersteEreignis(start);
     this.treffer.clear();
     this.spielt = true;
+    this.waechterStand = null;
     this.timer = setInterval(() => this.plane(), 25);
     KH.Takt.an(() => this.plane(), 25);
     this.plane();
@@ -197,8 +203,35 @@ KH.Spieler = class Spieler {
 
   zuAudioZeit(t) { return this.ankerZeit + (t - this.ankerPos) / this.tempo; }
 
+  // Bleibt die Audio-Uhr stehen, obwohl gespielt wird, hinge alles fest (Noten und Ton).
+  // Dann den Ton neu aufbauen und an derselben Stelle weiterspielen.
+  waechter() {
+    if (!this.mitTon || this.stopBei !== null || (typeof document !== 'undefined' && document.hidden)) { this.waechterStand = null; return false; }
+    const t = this.klang.zeit, p = performance.now();
+    const w = this.waechterStand;
+    if (!w || t > w.t + 1e-4) { this.waechterStand = { t, p }; return false; }
+    if (p - w.p < 800) return false;
+    this.waechterStand = null;
+    this.haengerBeheben();
+    return true;
+  }
+
+  async haengerBeheben() {
+    const pos = Math.max(0, this.jetzt());
+    this.pause();
+    this.pos = pos;
+    this.startet = true;
+    let ok = false;
+    try { ok = await this.klang.neuStarten(); } catch (e) { ok = false; }
+    this.startet = false;
+    if (ok) { this.mitTon = true; this.starten(); }
+    else this.klang.haengt = true; // beim nächsten Tippen auf ▶ in der Geste neu aufbauen
+    if (this.beiHaenger) this.beiHaenger(ok);
+  }
+
   plane() {
     if (!this.spielt || !this.modell) return;
+    if (this.waechter()) return;
     const jetzt = this.jetzt();
     // Sichtbar: kleiner Vorlauf, damit Tempo und Pause sofort wirken.
     // Im Hintergrund: 30 Sekunden im Voraus, weil Safari dann nur noch selten weckt.

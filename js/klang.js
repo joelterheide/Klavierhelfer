@@ -40,6 +40,13 @@ KH.Klang = class Klang {
   // Muss direkt (ohne await davor) in einem Tipp-, Klick- oder Tasten-Ereignis aufgerufen werden.
   // Nur dann geben Safari auf iPad/iPhone und Chrome den Ton frei.
   entsperren() {
+    if (this.haengt && this.ctx) {
+      const alt = this.ctx;
+      this.ctx = null; this.aktiv.clear(); this.gehalten.clear();
+      alt.onstatechange = null;
+      try { const p = alt.close(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* schon zu */ }
+    }
+    this.haengt = false;
     const ctx = this.kontext();
     if (!ctx) return;
     try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { /* älterer Browser */ }
@@ -111,6 +118,23 @@ KH.Klang = class Klang {
   }
 
   init() { this.entsperren(); return this.bereitMachen(); }
+
+  // Wenn die Audio-Uhr stehen bleibt (iOS nach Unterbrechungen): Ton komplett neu aufbauen.
+  // Die entpackten Klänge bleiben erhalten, sie gehören keinem bestimmten Kontext.
+  async neuStarten() {
+    const alt = this.ctx;
+    this.ctx = null;
+    this.aktiv.clear();
+    this.gehalten.clear();
+    if (alt) { alt.onstatechange = null; try { const p = alt.close(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* schon zu */ } }
+    const ctx = this.kontext();
+    if (!ctx) return false;
+    try { await Promise.race([ctx.resume(), new Promise((ok) => setTimeout(ok, 600))]); } catch (e) { /* weiter */ }
+    if (ctx.state !== 'running') return false;
+    const t0 = ctx.currentTime;
+    await new Promise((ok) => setTimeout(ok, 250));
+    return ctx.currentTime > t0;
+  }
 
   get laeuft() { return !!this.ctx && this.ctx.state === 'running'; }
 
