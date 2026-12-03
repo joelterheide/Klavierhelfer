@@ -30,8 +30,9 @@ Ein PDF oder Foto zuerst in [MuseScore](https://musescore.org/de) umwandeln (*Da
 ### Üben
 
 - **Design** (Farbpaletten-Symbol): 9 Farben (Gold, Blau & Orange, Neon, Eis, Smaragd, Feuer, Rosé, Silber, Regenbogen nach Tonhöhe), 7 Formen (Leuchtend, Nur Rahmen, Neonröhre, Kristall, 3D-Kapsel, Lichtstrahl, Klassisch flach) und 4 Effekte (Funken, Glitzer, Lichtperlen, keine), frei kombinierbar, mit Live-Vorschau. Das Video übernimmt das Design.
-- **Notenbild vergrößern**: − und + unter den Noten (am iPad auch mit zwei Fingern). Die Leiste darunter lässt sich ziehen, um den Notenbereich größer zu machen. Die aktuelle Zeile bleibt oben, darunter ist schon die nächste zu sehen.
-- **Vollbild** (Pfeile-Symbol): nur die fallenden Noten über dem ganzen Klavier, ideal auf dem iPad quer. Antippen blendet die Steuerung ein und aus, der Bildschirm bleibt beim Abspielen an. Mit dem Noten-Knopf erscheint das Notenbild oben im Vollbild.
+- **Ansicht** oben in der Kopfzeile: Noten, Beides oder Wasserfall.
+- **Notenbild vergrößern**: − und + unter den Noten. Am iPad geht das auch mit zwei Fingern direkt auf den Noten, die übrige Seite bleibt dabei unverändert. Die Leiste darunter lässt sich ziehen. **Antippen** (oder „2 Zeilen“) stellt Notenbereich und Notengröße automatisch so ein, dass zwei ganze Zeilen zu sehen sind (meist um 70 %). Die aktuelle Zeile bleibt oben stehen.
+- **Vollbild** (Pfeile-Symbol): nur die fallenden Noten über dem ganzen Klavier, ideal auf dem iPad quer. Antippen blendet die Steuerung ein und aus, der Bildschirm bleibt beim Abspielen an. Der Noten-Knopf ♫ wechselt zwischen Wasserfall, Noten mit Wasserfall und nur Noten.
 - **Tempo** stufenlos von 25 bis 150 %.
 - **Takte üben**: einen Abschnitt in Schleife wiederholen.
 - **Einstellungen**: Klaviatur (automatisch, alle 88 Tasten oder nur die Tasten des Stücks), Hände einzeln anzeigen oder stumm schalten, Metronom, Einzählen, Fallgeschwindigkeit, Tastennamen, Handgröße für den Fingersatz.
@@ -41,7 +42,7 @@ Ein PDF oder Foto zuerst in [MuseScore](https://musescore.org/de) umwandeln (*Da
 
 ### iPad und iPhone
 
-Der Ton startet mit dem ersten Antippen von ▶ (das verlangt Safari). Wechselst du während der Wiedergabe in eine andere App, plant die Seite die nächsten 30 Sekunden im Voraus ein, damit die Musik nicht stockt. Kommt trotzdem nichts, Lautstärke und Stummschalter prüfen und noch einmal tippen. Die Seite zeigt dann einen Hinweis, die Noten laufen aber auch ohne Ton.
+Der Ton startet mit dem ersten Antippen von ▶ (das verlangt Safari). Wechselst du während der Wiedergabe in eine andere App, plant die Seite die nächsten 30 Sekunden im Voraus ein, damit die Musik nicht stockt. Bleibt der Ton einmal hängen, baut die Seite ihn selbst neu auf und spielt an derselben Stelle weiter. Kommt trotzdem nichts, Lautstärke und Stummschalter prüfen und noch einmal tippen. Die Seite zeigt dann einen Hinweis, die Noten laufen aber auch ohne Ton.
 
 ### Video
 
