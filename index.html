@@ -50,6 +50,14 @@
       Für MIDI-Dateien gibt es kein Notenbild. Wasserfall, Fingersatz und Klang funktionieren trotzdem.
       Für Noten mit Fingersatz eine MusicXML-Datei öffnen.
     </div>
+    <div id="noten-griff" class="noten-griff" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Notenbereich größer oder kleiner ziehen" title="Ziehen: Notenbereich größer oder kleiner (Doppeltipp: zurücksetzen)">
+      <span class="griff-strich"></span>
+      <div class="noten-zoom" role="group" aria-label="Notengröße">
+        <button id="zoom-kleiner" class="zoom-knopf" aria-label="Noten kleiner" title="Noten kleiner">−</button>
+        <button id="zoom-wert" class="zoom-wert" title="Zurück auf 100 %">100 %</button>
+        <button id="zoom-groesser" class="zoom-knopf" aria-label="Noten größer" title="Noten größer">+</button>
+      </div>
+    </div>
   </section>
 
   <section id="wasserfall-karte" class="karte wasserfall-karte">
@@ -67,6 +75,9 @@
       <button id="kino-langsamer" class="rund kino-knopf" aria-label="Langsamer">−</button>
       <span id="kino-tempo" class="kino-text">100 %</span>
       <button id="kino-schneller" class="rund kino-knopf" aria-label="Schneller">+</button>
+      <button id="kino-noten" class="rund kino-knopf" aria-pressed="false" aria-label="Noten im Vollbild ein- oder ausblenden" title="Noten ein/aus">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+      </button>
       <button id="kino-design" class="rund kino-knopf" aria-label="Design wählen">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6h1.9a4.8 4.8 0 0 0 4.7-4.8C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11.5" r="1.1"/><circle cx="9.5" cy="7.5" r="1.1"/><circle cx="14.5" cy="7.5" r="1.1"/></svg>
       </button>
@@ -89,6 +100,7 @@
           <h3>2. Üben</h3>
           <p>Der Fingersatz wird automatisch berechnet. Fingersätze, die schon in der Datei stehen, bleiben erhalten. Stimmt ein Finger nicht: <b>Pause</b>, dann die Note im Wasserfall antippen. Die folgenden Finger passen sich an, und deine Änderungen bleiben in diesem Browser gespeichert.</p>
           <p>Mit <b>Vollbild</b> (Pfeile-Symbol unten rechts) siehst du nur noch die fallenden Noten über dem ganzen Klavier, ideal auf dem iPad quer. Antippen blendet die Steuerung ein und aus.</p>
+          <p>Das <b>Notenbild</b> vergrößerst du mit <b>−</b> und <b>+</b> unter den Noten (am iPad auch mit zwei Fingern). Diese Leiste kannst du nach unten ziehen, dann siehst du mehr Zeilen. Die aktuelle Zeile bleibt oben, darunter steht schon die nächste. Im Vollbild blendet der Noten-Knopf das Notenbild oben ein, so ist am meisten Platz.</p>
           <p>Mit <b>Design</b> (Farbpalette unten rechts) wählst du Farbe, Form und Effekt der fallenden Noten, zum Beispiel Gold mit Funken, Neonröhren, nur Rahmen oder Lichtstrahlen. Das Video übernimmt dein Design.</p>
           <p>Unter <b>Takte üben</b> wiederholst du schwierige Stellen, das <b>Tempo</b> lässt sich verlangsamen. In den Einstellungen kannst du einzelne Hände ausblenden oder stumm schalten.</p>
         </div>

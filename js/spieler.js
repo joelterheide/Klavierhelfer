@@ -2,6 +2,27 @@
 // Zeiten im Modell sind "Stückzeit" in Sekunden bei 100 % Tempo.
 window.KH = window.KH || {};
 
+// Zeitgeber in einem Worker: Safari drosselt normale Timer stark, sobald die Seite im
+// Hintergrund ist. Worker-Timer laufen weiter. Fällt der Worker aus, bleibt setInterval.
+KH.Takt = (function () {
+  let worker = null, kaputt = false, ruf = null;
+  function an(fn, ms) {
+    ruf = fn;
+    if (kaputt) return;
+    try {
+      if (!worker) {
+        const code = 'let t=null;onmessage=function(e){clearInterval(t);if(e.data>0)t=setInterval(function(){postMessage(0)},e.data);};';
+        worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+        worker.onmessage = () => { if (ruf) ruf(); };
+        worker.onerror = () => { kaputt = true; worker = null; };
+      }
+      worker.postMessage(ms);
+    } catch (e) { kaputt = true; worker = null; }
+  }
+  function aus() { ruf = null; if (worker) worker.postMessage(0); }
+  return { an, aus };
+})();
+
 KH.Spieler = class Spieler {
   constructor(klang) {
     this.klang = klang;
@@ -32,6 +53,8 @@ KH.Spieler = class Spieler {
     this.mitTon = true;
     // Wenn iOS den Ton unterbricht (Anruf, App-Wechsel), anhalten statt einfrieren.
     klang.beiStatus = (status) => { if (status !== 'running' && this.spielt && this.mitTon) this.pause(); };
+    // Beim Wechsel in den Hintergrund sofort einen großen Vorrat an Tönen einplanen.
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (this.spielt) this.plane(); });
   }
 
   // Uhr: die Audio-Uhr, solange der Ton läuft, sonst die normale Uhr des Browsers.
@@ -122,6 +145,7 @@ KH.Spieler = class Spieler {
     this.treffer.clear();
     this.spielt = true;
     this.timer = setInterval(() => this.plane(), 25);
+    KH.Takt.an(() => this.plane(), 25);
     this.plane();
   }
 
@@ -132,6 +156,7 @@ KH.Spieler = class Spieler {
     this.halt = null;
     clearInterval(this.timer);
     this.timer = null;
+    KH.Takt.aus();
     this.klang.allesAus();
   }
 
@@ -157,6 +182,17 @@ KH.Spieler = class Spieler {
       this.ankerZeit = this.uhr();
     }
     this.tempo = f;
+    this.neuPlanen();
+  }
+
+  // Schon eingeplante, noch nicht erklungene Töne verwerfen und neu planen
+  // (nach Tempo-Änderung oder wenn eine Hand stumm geschaltet wird).
+  neuPlanen() {
+    if (!this.spielt || !this.mitTon || this.halt !== null || !this.modell) return;
+    const erg = this.klang.kuenftigeAus(this.uhr() + 0.04);
+    if (erg.note < this.idx) this.idx = erg.note;
+    if (erg.schlag < this.schlagIdx) this.schlagIdx = erg.schlag;
+    this.plane();
   }
 
   zuAudioZeit(t) { return this.ankerZeit + (t - this.ankerPos) / this.tempo; }
@@ -164,7 +200,10 @@ KH.Spieler = class Spieler {
   plane() {
     if (!this.spielt || !this.modell) return;
     const jetzt = this.jetzt();
-    let bis = jetzt + 0.15 * this.tempo;
+    // Sichtbar: kleiner Vorlauf, damit Tempo und Pause sofort wirken.
+    // Im Hintergrund: 30 Sekunden im Voraus, weil Safari dann nur noch selten weckt.
+    const vorrat = typeof document !== 'undefined' && document.hidden ? 30 : 0.15;
+    let bis = jetzt + vorrat * this.tempo;
     const grenze = this.stopBei ?? (this.schleife ? this.schleife.ende : Infinity);
     bis = Math.min(bis, grenze);
 
@@ -184,15 +223,17 @@ KH.Spieler = class Spieler {
 
     const noten = this.modell.noten;
     while (this.idx < noten.length && noten[this.idx].start < bis) {
-      const n = noten[this.idx++];
+      const nr = this.idx++;
+      const n = noten[nr];
       if (!this.mitTon || !this.hoeren[n.hand]) continue;
       if (wartet && this.warteModus.haende.has(n.hand)) continue;
-      this.klang.ton(n.midi, this.zuAudioZeit(n.start), (n.dur * 0.96) / this.tempo, n.hand === 'X' ? n.vel * 0.7 : n.vel);
+      this.klang.ton(n.midi, this.zuAudioZeit(n.start), (n.dur * 0.96) / this.tempo, n.hand === 'X' ? n.vel * 0.7 : n.vel, { note: nr });
     }
     if (this.metronom && this.mitTon) {
       while (this.schlagIdx < this.schlaege.length && this.schlaege[this.schlagIdx].t < bis) {
-        const s = this.schlaege[this.schlagIdx++];
-        this.klang.klick(this.zuAudioZeit(s.t), s.betont);
+        const nr = this.schlagIdx++;
+        const s = this.schlaege[nr];
+        this.klang.klick(this.zuAudioZeit(s.t), s.betont, { schlag: nr });
       }
     } else {
       this.schlagIdx = this.ersterSchlag(bis);
