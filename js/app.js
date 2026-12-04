@@ -116,9 +116,25 @@
     }
   }
 
+  // Art einer Datei am Inhalt erkennen, falls die Endung fehlt oder unbekannt ist
+  // (iPad/iPhone hängen beim Laden manchmal .zip an oder lassen die Endung weg).
+  async function artErkennen(datei) {
+    try {
+      const kopf = new Uint8Array(await datei.slice(0, 4).arrayBuffer());
+      const text = String.fromCharCode(...kopf);
+      if (text === 'PK\u0003\u0004') return 'mxl';
+      if (text === 'MThd') return 'mid';
+      const anfang = await datei.slice(0, 4000).text();
+      if (/<score-(partwise|timewise)/.test(anfang)) return 'musicxml';
+    } catch (e) { /* unbekannt */ }
+    return '';
+  }
+
   async function dateiOeffnen(datei) {
     if (!datei) return;
-    const endung = (datei.name.split('.').pop() || '').toLowerCase();
+    let endung = (datei.name.includes('.') ? datei.name.split('.').pop() : '').toLowerCase();
+    const bekannt = ['mid', 'midi', 'mxl', 'musicxml', 'xml', 'pdf', 'png', 'jpg', 'jpeg', 'heic', 'mscz'];
+    if (!bekannt.includes(endung)) endung = (await artErkennen(datei)) || endung;
     if (['mid', 'midi'].includes(endung)) return ladeStueck({ art: 'midi', daten: await datei.arrayBuffer(), name: datei.name });
     if (endung === 'mxl') return ladeStueck({ art: 'xml', daten: datei, name: datei.name });
     if (['musicxml', 'xml'].includes(endung)) return ladeStueck({ art: 'xml', daten: await datei.text(), name: datei.name });
@@ -788,6 +804,11 @@
       if (b) ladeStueck({ art: 'xml', daten: b.xml, name: b.titel });
       sel.value = '';
     });
+    // iPad/iPhone: Ist im Dateidialog eine Auswahl an Endungen vorgegeben, graut Safari
+    // Dateien aus, deren Endung iOS nicht kennt (z. B. .mxl). Dort alle Dateien zulassen;
+    // die Seite prüft die Datei danach selbst.
+    const appleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1);
+    if (appleTouch) $('#datei').removeAttribute('accept');
     $('#datei').addEventListener('change', (e) => { dateiOeffnen(e.target.files[0]); e.target.value = ''; });
 
     $('#spielen').addEventListener('click', umschalten);

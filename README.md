@@ -42,7 +42,7 @@ Ein PDF oder Foto zuerst in [MuseScore](https://musescore.org/de) umwandeln (*Da
 
 ### iPad und iPhone
 
-Der Ton startet mit dem ersten Antippen von ▶ (das verlangt Safari). Wechselst du während der Wiedergabe in eine andere App, plant die Seite die nächsten 30 Sekunden im Voraus ein, damit die Musik nicht stockt. Bleibt der Ton einmal hängen, baut die Seite ihn selbst neu auf und spielt an derselben Stelle weiter. Kommt trotzdem nichts, Lautstärke und Stummschalter prüfen und noch einmal tippen. Die Seite zeigt dann einen Hinweis, die Noten laufen aber auch ohne Ton.
+Im Dateidialog sind am iPad alle Dateien wählbar (Safari graut .mxl sonst aus); die Seite erkennt MusicXML, MXL und MIDI auch ohne passende Endung. Der Ton startet mit dem ersten Antippen von ▶ (das verlangt Safari). Wechselst du während der Wiedergabe in eine andere App, plant die Seite die nächsten 30 Sekunden im Voraus ein, damit die Musik nicht stockt. Bleibt der Ton einmal hängen, baut die Seite ihn selbst neu auf und spielt an derselben Stelle weiter. Kommt trotzdem nichts, Lautstärke und Stummschalter prüfen und noch einmal tippen. Die Seite zeigt dann einen Hinweis, die Noten laufen aber auch ohne Ton.
 
 ### Video
 
